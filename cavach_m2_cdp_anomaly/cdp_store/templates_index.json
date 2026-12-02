@@ -1,0 +1,64 @@
+{
+  "TPL-RX-101": {
+    "template_id": "TPL-RX-101",
+    "seed": 2985295963,
+    "size": 256,
+    "created_at": 1796123207.0905817,
+    "fingerprint_sha256": "59111a81b5a5d13f0ef07268aee22d5de8bee13e7d7af045ed3f4fc00037eee0",
+    "reference_sharpness": 556792.875,
+    "reference_noise": 76.03154754638672,
+    "metadata": {
+      "product_id": "PROD-RX101"
+    }
+  },
+  "TPL-RX-102": {
+    "template_id": "TPL-RX-102",
+    "seed": 2018181769,
+    "size": 256,
+    "created_at": 1796127626.0201852,
+    "fingerprint_sha256": "e202ddbfaef86a462aeb316a3d68900e1b8e79d323935f62bac83f189cba58fe",
+    "reference_sharpness": 559073.6875,
+    "reference_noise": 76.04862976074219,
+    "metadata": {
+      "product_id": "PROD-RX102"
+    }
+  },
+  "TPL-RX-103": {
+    "template_id": "TPL-RX-103",
+    "seed": 297978301,
+    "size": 256,
+    "created_at": 1796127610.3433456,
+    "fingerprint_sha256": "5a9fbec0a1cbe5abbe37610a64df1b269ce8c7eb3560247a4ad358fbb58fe06a",
+    "reference_sharpness": 558218.125,
+    "reference_noise": 76.04371643066406,
+    "metadata": {
+      "product_id": "PROD-RX103"
+    }
+  },
+  "TPL-RX-104": {
+    "template_id": "TPL-RX-104",
+    "seed": 3801971079,
+    "size": 256,
+    "created_at": 1796130922.426047,
+    "fingerprint_sha256": "d68ac5b31b6e17e69072fd0b7d90fe936de33bf73969826a661042ea55a9e678",
+    "reference_sharpness": 563355.0,
+    "reference_noise": 76.11851501464844,
+    "metadata": {
+      "product_id": "PROD-RX104",
+      "batch": "B-904"
+    }
+  },
+  "TPL-RX-105": {
+    "template_id": "TPL-RX-105",
+    "seed": 17899106,
+    "size": 256,
+    "created_at": 1796131007.636671,
+    "fingerprint_sha256": "e21fc6da09528bb5e39c12990aeef452913c5a8a429c1d6848c398ff835708d0",
+    "reference_sharpness": 560507.0,
+    "reference_noise": 76.06681060791016,
+    "metadata": {
+      "product_id": "PROD-RX105",
+      "batch": "B-905"
+    }
+  }
+}

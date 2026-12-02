@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedSecure — Medicine Integrity & Supply-Chain Scanner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://unpkg.com/tweetnacl@1.0.3/nacl-fast.min.js"></script>
+  <script src="https://unpkg.com/tweetnacl-util@0.15.1/nacl-util.min.js"></script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 10% 10%, rgba(16, 185, 129, 0.12) 0%, transparent 40%),
+        radial-gradient(circle at 90% 15%, rgba(6, 182, 212, 0.12) 0%, transparent 40%),
+        linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+    }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .glass-bar {
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(16px);
+    }
+    .panel-card {
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 12px 32px -10px rgba(15, 23, 42, 0.08), 0 2px 8px -2px rgba(16, 185, 129, 0.06);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn-gradient {
+      background: linear-gradient(135deg, #059669 0%, #0d9488 55%, #0284c7 100%);
+      box-shadow: 0 10px 24px -6px rgba(13, 148, 136, 0.45);
+      transition: all 0.2s ease;
+    }
+    .btn-gradient:hover {
+      transform: translateY(-1.5px);
+      box-shadow: 0 14px 28px -6px rgba(13, 148, 136, 0.6);
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-enter { animation: fadeSlideUp 0.28s ease-out forwards; }
+  </style>
+</head>
+<body class="min-h-screen text-slate-900 pb-16 antialiased">
+
+  <header class="glass-bar border-b border-emerald-100 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-600 text-white flex items-center justify-center font-extrabold text-lg shadow-md">
+          M+
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-extrabold tracking-tight text-slate-900">
+              Med<span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-teal-600">Secure</span>
+            </h1>
+            <span id="modeBadge" class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+              Standalone + Live CDP
+            </span>
+          </div>
+          <p class="text-xs text-slate-500">Institutional Supply-Chain Custody &amp; Copy-Detection Scanner</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <a href="index.html" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition">
+          Operator Console →
+        </a>
+
+        <button onclick="toggleConfigDrawer()" class="text-xs px-3.5 py-1.5 rounded-full font-bold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 flex items-center gap-1.5 transition">
+          <span>⚙ API &amp; Key Setup</span>
+        </button>
+
+        <button id="queueBtn" onclick="toggleQueueDrawer()" class="hidden text-xs px-3.5 py-1.5 rounded-full font-bold border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 flex items-center gap-1.5 transition">
+          <span>Offline Queue (<span id="queueCount">0</span>)</span>
+        </button>
+
+        <button onclick="toggleSimulatedNetwork()" id="netBadge" title="Click to toggle Online / Offline mode" class="text-xs px-3.5 py-1.5 rounded-full font-bold flex items-center gap-2 border bg-emerald-50 border-emerald-200 text-emerald-700 cursor-pointer transition">
+          <span id="netDot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span id="netLabel">Online</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="configDrawer" class="hidden border-t border-slate-200 bg-white/95 px-4 sm:px-6 py-4 animate-enter">
+      <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Member 1 Backend URL (Blank = Demo)</label>
+          <input id="cfgApiUrl" type="text" placeholder="e.g. http://localhost:8000" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:border-teal-500" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Manufacturer Ed25519 Public Key (B64)</label>
+          <input id="cfgPubKey" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:border-teal-500" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Scanner Device ID &amp; Sync Array Key</label>
+          <div class="flex gap-2">
+            <input id="cfgDeviceId" type="text" class="w-1/2 px-3 py-2 rounded-xl border border-slate-200 font-mono text-xs" />
+            <select id="cfgSyncKey" class="w-1/2 px-2.5 py-2 rounded-xl border border-slate-200 font-mono text-xs bg-white">
+              <option value="events">{"events": [...]}</option>
+              <option value="scans">{"scans": [...]}</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex items-end gap-2">
+          <button onclick="saveConfig()" class="flex-1 py-2 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold transition">
+            Save &amp; Apply
+          </button>
+          <button onclick="toggleConfigDrawer()" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="queueDrawer" class="hidden border-t border-amber-200 bg-amber-50/95 px-4 sm:px-6 py-4 animate-enter">
+      <div class="max-w-7xl mx-auto flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-900">Queued Offline Events (Ready for POST /sync-offline)</h3>
+            <p class="text-[11px] text-amber-800">Includes event_id, unit_id, event_type, from_node, to_node, actor_role, device_id, sequence_no, and client_event_time.</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="syncQueue(true)" class="text-xs px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
+              Sync Now
+            </button>
+            <button onclick="clearOfflineQueue()" class="text-xs px-3.5 py-1.5 rounded-xl bg-white border border-amber-300 text-amber-900 font-bold">
+              Clear Queue
+            </button>
+          </div>
+        </div>
+        <pre id="queueJsonPreview" class="bg-slate-900 text-emerald-300 p-3 rounded-2xl text-[11px] font-mono overflow-x-auto max-h-44"></pre>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-7">
+    <div class="flex flex-col lg:flex-row items-stretch gap-6">
+
+      <div class="w-full lg:w-1/3 flex flex-col gap-6">
+        <section class="panel-card p-6 rounded-3xl border border-emerald-100 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3.5">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-teal-700">1. Supply-Chain Checkpoint</span>
+              <span id="nodeChip" class="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-slate-900 text-teal-300">
+                DIST-01
+              </span>
+            </div>
+            <div id="roleButtons" class="flex flex-col gap-2.5"></div>
+          </div>
+
+          <div class="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="text-slate-500 font-medium">Custody Transition:</span>
+            <span id="routeLeg" class="font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2.5 py-1 rounded-lg">
+              MFR-01 → DIST-01
+            </span>
+          </div>
+        </section>
+
+        <section class="panel-card p-6 rounded-3xl border border-indigo-100">
+          <div class="flex items-center justify-between mb-3.5">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">One-Click Demo Triggers</span>
+            <button onclick="resetDemoState()" class="text-[11px] font-bold text-slate-600 hover:text-emerald-700 bg-slate-100 hover:bg-emerald-50 px-3 py-1 rounded-full transition">
+              Reset State
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 text-xs">
+            <button onclick='verifyRaw(JSON.stringify({unit_id:"RX-0001",batch:"B-904",expiry:"2028-06-30",sig:"VALID_DEMO_SIG"}))' class="p-3 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 border border-emerald-200 text-left transition">
+              <div class="font-extrabold text-emerald-900">1. Genuine Unit</div>
+              <div class="text-[11px] text-emerald-700 mt-0.5">Step to Dispensing</div>
+            </button>
+            <button onclick='verifyRaw(JSON.stringify({unit_id:"RX-FAKE-00",batch:"B-000",expiry:"2029-01-01",sig:"FAKE_DEMO_SIG"}))' class="p-3 rounded-2xl bg-gradient-to-br from-rose-50 to-orange-50 hover:from-rose-100 hover:to-orange-100 border border-rose-200 text-left transition">
+              <div class="font-extrabold text-rose-900">2. Fake Identity</div>
+              <div class="text-[11px] text-rose-700 mt-0.5">Invalid signature</div>
+            </button>
+            <button onclick='verifyRaw(JSON.stringify({unit_id:"RX-CLONE-99",batch:"B-904",expiry:"2028-06-30",sig:"VALID_DEMO_SIG"}))' class="p-3 rounded-2xl bg-gradient-to-br from-fuchsia-50 to-rose-50 hover:from-fuchsia-100 hover:to-rose-100 border border-fuchsia-200 text-left transition">
+              <div class="font-extrabold text-fuchsia-900">3. Cloned QR</div>
+              <div class="text-[11px] text-fuchsia-700 mt-0.5">CDP copy alert</div>
+            </button>
+            <button onclick='verifyRaw(JSON.stringify({unit_id:"RX-DIVERT-55",batch:"B-904",expiry:"2028-06-30",sig:"VALID_DEMO_SIG"}))' class="p-3 rounded-2xl bg-gradient-to-br from-amber-50 to-yellow-50 hover:from-amber-100 hover:to-yellow-100 border border-amber-200 text-left transition">
+              <div class="font-extrabold text-amber-900">4. Diverted Unit</div>
+              <div class="text-[11px] text-amber-700 mt-0.5">Test at Dispensing</div>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <div class="w-full lg:w-1/3 flex flex-col">
+        <section class="panel-card p-6 rounded-3xl border border-teal-100 flex-1 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-teal-700">2. Package Verification</span>
+              <div class="flex rounded-xl bg-slate-100 p-1 text-[11px] font-bold">
+                <button id="tabCamBtn" onclick="switchScannerTab('camera')" class="px-2.5 py-1 rounded-lg bg-white text-teal-700 shadow-sm transition">Webcam QR</button>
+                <button id="tabJsonBtn" onclick="switchScannerTab('manual')" class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition">Paste / Test QR</button>
+              </div>
+            </div>
+
+            <div id="cameraTabPanel" class="text-center">
+              <div id="idleBox" class="py-4 flex flex-col items-center">
+                <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-emerald-500/15 to-cyan-500/15 border border-teal-200 text-teal-700 flex items-center justify-center font-extrabold text-xl mb-3">
+                  QR
+                </div>
+                <h2 class="text-base font-extrabold text-slate-900">Scan Signed Package Label</h2>
+                <p class="text-xs text-slate-500 mt-1 max-w-xs leading-relaxed">
+                  Capture the CDP patch first (optional), then scan the Ed25519-signed QR code on the package.
+                </p>
+
+                <div class="w-full mt-4 flex flex-col gap-2">
+                  <button onclick="startCamera()" class="btn-gradient w-full py-3.5 text-white font-extrabold text-sm rounded-2xl">
+                    Start Webcam Scan
+                  </button>
+
+                  <input id="qrPhotoFileInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="scanQrFromPhotoFile(event)" />
+                  <button type="button" onclick="document.getElementById('qrPhotoFileInput').click()" class="w-full py-2.5 px-3 rounded-2xl border border-teal-200 bg-teal-50/60 hover:bg-teal-50 text-teal-900 text-xs font-bold transition">
+                    Snap / Pick Close-Up Photo for Small QR
+                  </button>
+                </div>
+              </div>
+
+              <div id="scanBox" class="hidden space-y-2.5">
+                <div id="qr-reader" class="w-full overflow-hidden rounded-2xl border-2 border-teal-500"></div>
+                <button onclick="stopCamera()" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl">
+                  Stop Webcam
+                </button>
+              </div>
+
+              <p id="camError" class="hidden mt-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 p-2.5 rounded-xl"></p>
+            </div>
+
+            <div id="manualTabPanel" class="hidden space-y-2.5">
+              <label class="block text-[11px] font-bold text-slate-600">Paste Signed QR JSON Payload (from Member 1 / 4):</label>
+              <textarea id="manualQrInput" rows="4" class="w-full p-3 rounded-2xl border border-slate-200 font-mono text-xs focus:outline-none focus:border-teal-500">{"unit_id":"RX-0001","batch":"B-904","expiry":"2028-06-30","sig":"VALID_DEMO_SIG"}</textarea>
+              <button onclick="verifyRaw(document.getElementById('manualQrInput').value)" class="btn-gradient w-full py-3 text-white font-extrabold text-xs rounded-2xl">
+                Verify Custom QR Payload
+              </button>
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-slate-100">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-bold text-slate-600">Copy-Detection Pattern (CDP) Image</span>
+                <span class="text-[10px] text-teal-700 font-bold">Live Member 2 OpenCV (:8002)</span>
+              </div>
+
+              <button type="button" onclick="openCdpCamera()" class="w-full mb-2 py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer">
+                📷 Capture CDP Patch via Camera
+              </button>
+
+              <div id="cdpCamWrap" class="hidden mb-2 p-2 rounded-xl border border-emerald-300 bg-slate-900 text-center space-y-2">
+                <video id="cdpVideo" autoplay playsinline class="w-full max-h-44 rounded-lg object-cover"></video>
+                <div class="flex gap-2 justify-center">
+                  <button type="button" onclick="snapCdpCamera()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-600 text-white cursor-pointer">
+                    Snap CDP Photo
+                  </button>
+                  <button type="button" onclick="closeCdpCamera()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-600 hover:bg-slate-700 text-white cursor-pointer">
+                    Cancel
+                  </button>
+                </div>
+              </div>
+
+              <p id="cdpCamStatus" class="hidden text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-lg mb-2"></p>
+
+              <div class="flex items-center gap-2">
+                <input id="cdpFileInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleCdpUpload(event)" />
+                <button type="button" onclick="document.getElementById('cdpFileInput').click()" class="flex-1 py-2.5 px-3.5 rounded-xl border-2 border-dashed border-teal-300 bg-teal-50/40 hover:bg-teal-50 text-teal-800 text-xs font-bold transition">
+                  <span id="cdpBtnText">+ Attach CDP Patch Photo</span>
+                </button>
+                <button id="clearCdpBtn" type="button" onclick="clearCdpPhoto()" class="hidden py-2.5 px-3 rounded-xl border border-rose-200 bg-rose-50 text-xs font-bold text-rose-600">
+                  ✕
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400 font-mono">
+            <span>DEVICE: <strong id="deviceChip" class="text-slate-700">PHONE-01</strong></span>
+            <span>NEXT SEQ: <strong id="seqChip" class="text-slate-700">#1</strong></span>
+          </div>
+        </section>
+      </div>
+
+      <div class="w-full lg:w-1/3 flex flex-col">
+        <section id="emptyResultState" class="panel-card p-7 rounded-3xl border border-slate-100 flex-1 flex flex-col items-center justify-center text-center">
+          <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200/70 flex items-center justify-center font-extrabold text-lg mb-3">
+            ✓
+          </div>
+          <h3 class="text-sm font-extrabold text-slate-800">3. Verification Result</h3>
+          <p class="text-xs text-slate-500 mt-1 max-w-xs leading-relaxed">
+            Scan a QR label or trigger any scenario on the left to inspect Ed25519 verification, live Member 2 OpenCV CDP match score, and custody trail up to Hospital Dispensing.
+          </p>
+        </section>
+
+        <section id="resultCard" class="hidden animate-enter panel-card p-6 rounded-3xl border-2 flex-1 flex flex-col justify-between space-y-4"></section>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    const MEMBER2_CDP_URL = "http://127.0.0.1:8002";
+    const DEFAULT_CDP_TEMPLATE_ID = "TPL-RX-101";
+
+    let API_BASE_URL = localStorage.getItem("medsecure_api_url") || "";
+    let MANUFACTURER_PUBLIC_KEY_B64 = localStorage.getItem("medsecure_pub_key") || "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=";
+    let DEVICE_ID = localStorage.getItem("medsecure_device_id") || "PHONE-01";
+    let SYNC_ARRAY_KEY = localStorage.getItem("medsecure_sync_key") || "events";
+
+    const ROLES = {
+      DISTRIBUTOR: {
+        label: "Primary Distributor",
+        sub: "Regional Warehouse Hub",
+        actor_role: "PRIMARY_DISTRIBUTOR",
+        node: "DIST-01",
+        from_node: "MFR-01",
+        to_node: "DIST-01",
+        event_type: "RECEIVE",
+        location: "BENGALURU_REGIONAL_HUB"
+      },
+      HOSPITAL_RECEIVING: {
+        label: "Hospital Receiving",
+        sub: "Central Hospital Dock",
+        actor_role: "HOSPITAL_RECEIVING",
+        node: "HOSP-01",
+        from_node: "DIST-01",
+        to_node: "HOSP-01",
+        event_type: "RECEIVE",
+        location: "MYSURU_CENTRAL_HOSPITAL"
+      },
+      HOSPITAL_DISPENSING: {
+        label: "Hospital Dispensing",
+        sub: "Ward Pharmacy Counter (Final Close)",
+        actor_role: "HOSPITAL_DISPENSING",
+        node: "PHARM-04",
+        from_node: "HOSP-01",
+        to_node: "PHARM-04",
+        event_type: "DISPENSE",
+        location: "MYSURU_CENTRAL_HOSPITAL"
+      }
+    };
+
+    let currentRole = "DISTRIBUTOR";
+    let simulatedOffline = false;
+    let sequenceNo = Number(localStorage.getItem("medsecure_seq_no") || "0");
+    let offlineQueue = JSON.parse(localStorage.getItem("medsecure_queue") || "[]");
+    let cdpPhotoBase64 = null;
+    let cdpFileTemplateId = null;
+    let cdpStream = null;
+    let stageMap = { "RX-0001": 1 };
+    let dispensedMap = {};
+    let html5Qr = null;
+    let isHandlingScan = false;
+
+    function toggleConfigDrawer() {
+      const el = document.getElementById("configDrawer");
+      el.classList.toggle("hidden");
+      document.getElementById("cfgApiUrl").value = API_BASE_URL;
+      document.getElementById("cfgPubKey").value = MANUFACTURER_PUBLIC_KEY_B64;
+      document.getElementById("cfgDeviceId").value = DEVICE_ID;
+      document.getElementById("cfgSyncKey").value = SYNC_ARRAY_KEY;
+    }
+
+    function saveConfig() {
+      API_BASE_URL = document.getElementById("cfgApiUrl").value.trim().replace(/\/$/, "");
+      MANUFACTURER_PUBLIC_KEY_B64 = document.getElementById("cfgPubKey").value.trim();
+      DEVICE_ID = document.getElementById("cfgDeviceId").value.trim() || "PHONE-01";
+      SYNC_ARRAY_KEY = document.getElementById("cfgSyncKey").value;
+
+      localStorage.setItem("medsecure_api_url", API_BASE_URL);
+      localStorage.setItem("medsecure_pub_key", MANUFACTURER_PUBLIC_KEY_B64);
+      localStorage.setItem("medsecure_device_id", DEVICE_ID);
+      localStorage.setItem("medsecure_sync_key", SYNC_ARRAY_KEY);
+
+      document.getElementById("deviceChip").textContent = DEVICE_ID;
+      updateModeBadge();
+      toggleConfigDrawer();
+    }
+
+    function updateModeBadge() {
+      const badge = document.getElementById("modeBadge");
+      if (API_BASE_URL) {
+        badge.textContent = "Live Backend Connected";
+        badge.className = "text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-50 text-cyan-800 border border-cyan-200";
+      } else {
+        badge.textContent = "Standalone + Live CDP";
+        badge.className = "text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200";
+      }
+    }
+
+    function toggleQueueDrawer() {
+      const el = document.getElementById("queueDrawer");
+      el.classList.toggle("hidden");
+      renderQueuePreview();
+    }
+
+    function renderQueuePreview() {
+      document.getElementById("queueJsonPreview").textContent = JSON.stringify(
+        { [SYNC_ARRAY_KEY]: offlineQueue },
+        null,
+        2
+      );
+    }
+
+    function clearOfflineQueue() {
+      offlineQueue = [];
+      localStorage.removeItem("medsecure_queue");
+      updateNetworkUI();
+      document.getElementById("queueDrawer").classList.add("hidden");
+    }
+
+    function switchScannerTab(tab) {
+      const camPanel = document.getElementById("cameraTabPanel");
+      const manPanel = document.getElementById("manualTabPanel");
+      const camBtn = document.getElementById("tabCamBtn");
+      const manBtn = document.getElementById("tabJsonBtn");
+
+      if (tab === "camera") {
+        camPanel.classList.remove("hidden");
+        manPanel.classList.add("hidden");
+        camBtn.className = "px-2.5 py-1 rounded-lg bg-white text-teal-700 shadow-sm transition";
+        manBtn.className = "px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition";
+      } else {
+        stopCamera();
+        closeCdpCamera();
+        camPanel.classList.add("hidden");
+        manPanel.classList.remove("hidden");
+        manBtn.className = "px-2.5 py-1 rounded-lg bg-white text-teal-700 shadow-sm transition";
+        camBtn.className = "px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition";
+      }
+    }
+
+    function getEffectiveOnline() {
+      return navigator.onLine && !simulatedOffline;
+    }
+
+    function toggleSimulatedNetwork() {
+      simulatedOffline = !simulatedOffline;
+      updateNetworkUI();
+    }
+
+    function nextSequenceNo() {
+      sequenceNo += 1;
+      localStorage.setItem("medsecure_seq_no", String(sequenceNo));
+      document.getElementById("seqChip").textContent = `#${sequenceNo + 1}`;
+      return sequenceNo;
+    }
+
+    function isoWithLocalOffset(date = new Date()) {
+      const offMin = -date.getTimezoneOffset();
+      const sign = offMin >= 0 ? "+" : "-";
+      const absMin = Math.abs(offMin);
+      const hh = String(Math.floor(absMin / 60)).padStart(2, "0");
+      const mm = String(absMin % 60).padStart(2, "0");
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}${sign}${hh}:${mm}`;
+    }
+
+    function renderRoles() {
+      const box = document.getElementById("roleButtons");
+      box.innerHTML = "";
+      Object.entries(ROLES).forEach(([key, info]) => {
+        const active = currentRole === key;
+        const btn = document.createElement("button");
+        btn.className = `p-3.5 rounded-2xl border text-left transition flex items-center justify-between ${
+          active
+            ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-transparent shadow-md"
+            : "bg-slate-50/80 hover:bg-emerald-50/70 text-slate-800 border-slate-200/80"
+        }`;
+        btn.innerHTML = `
+          <div>
+            <div class="text-xs font-extrabold">${info.label}</div>
+            <div class="text-[11px] ${active ? "text-emerald-100" : "text-slate-500"}">${info.sub}</div>
+          </div>
+          <span class="font-mono text-[10px] font-bold px-2.5 py-1 rounded-lg ${active ? "bg-white/20 text-white" : "bg-white text-slate-600 border border-slate-200"}">
+            ${info.node}
+          </span>
+        `;
+        btn.onclick = () => {
+          currentRole = key;
+          document.getElementById("nodeChip").textContent = info.node;
+          document.getElementById("routeLeg").textContent = `${info.from_node} → ${info.to_node}`;
+          renderRoles();
+        };
+        box.appendChild(btn);
+      });
+    }
+
+    function updateNetworkUI() {
+      const online = getEffectiveOnline();
+      const badge = document.getElementById("netBadge");
+      const dot = document.getElementById("netDot");
+      const label = document.getElementById("netLabel");
+      const qBtn = document.getElementById("queueBtn");
+      const qCount = document.getElementById("queueCount");
+
+      qCount.textContent = offlineQueue.length;
+      qBtn.classList.toggle("hidden", offlineQueue.length === 0);
+      if (offlineQueue.length === 0) {
+        document.getElementById("queueDrawer").classList.add("hidden");
+      } else {
+        renderQueuePreview();
+      }
+
+      if (online) {
+        badge.className = "text-xs px-3.5 py-1.5 rounded-full font-bold flex items-center gap-2 border bg-emerald-50 border-emerald-200 text-emerald-700 cursor-pointer transition";
+        dot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
+        label.textContent = "Online";
+        if (offlineQueue.length > 0) syncQueue(false);
+      } else {
+        badge.className = "text-xs px-3.5 py-1.5 rounded-full font-bold flex items-center gap-2 border bg-amber-50 border-amber-300 text-amber-800 cursor-pointer transition";
+        dot.className = "w-2 h-2 rounded-full bg-amber-500";
+        label.textContent = "Offline Mode";
+      }
+    }
+
+    async function syncQueue(manual = false) {
+      if (offlineQueue.length === 0) return;
+      if (!getEffectiveOnline() && !manual) return;
+
+      if (API_BASE_URL) {
+        try {
+          await fetch(`${API_BASE_URL}/sync-offline`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ [SYNC_ARRAY_KEY]: offlineQueue })
+          });
+        } catch (e) {
+          console.error("Sync failed:", e);
+          return;
+        }
+      }
+      offlineQueue = [];
+      localStorage.removeItem("medsecure_queue");
+      updateNetworkUI();
+    }
+
+    async function openCdpCamera() {
+      await stopCamera();
+      const wrap = document.getElementById("cdpCamWrap");
+      const video = document.getElementById("cdpVideo");
+      try {
+        cdpStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        video.srcObject = cdpStream;
+        wrap.classList.remove("hidden");
+      } catch {
+        alert("Camera busy or blocked. Use '+ Attach CDP Patch Photo' as fallback.");
+      }
+    }
+
+    function snapCdpCamera() {
+      const video = document.getElementById("cdpVideo");
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      cdpPhotoBase64 = canvas.toDataURL("image/png");
+      cdpFileTemplateId = DEFAULT_CDP_TEMPLATE_ID;
+
+      const status = document.getElementById("cdpCamStatus");
+      status.textContent = "✓ CDP patch captured from camera — now scan the QR code.";
+      status.classList.remove("hidden");
+
+      document.getElementById("cdpBtnText").textContent = "CDP Ready: Camera Capture ✓";
+      document.getElementById("clearCdpBtn").classList.remove("hidden");
+      closeCdpCamera();
+    }
+
+    function closeCdpCamera() {
+      if (cdpStream) {
+        cdpStream.getTracks().forEach((t) => t.stop());
+        cdpStream = null;
+      }
+      const wrap = document.getElementById("cdpCamWrap");
+      if (wrap) wrap.classList.add("hidden");
+    }
+
+    function handleCdpUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const baseName = file.name.replace(/\.[^/.]+$/, "");
+      cdpFileTemplateId = /^TPL-/i.test(baseName) ? baseName : DEFAULT_CDP_TEMPLATE_ID;
+      const reader = new FileReader();
+      reader.onload = () => {
+        cdpPhotoBase64 = reader.result;
+        document.getElementById("cdpBtnText").textContent = `CDP Ready: ${file.name} ✓`;
+        document.getElementById("clearCdpBtn").classList.remove("hidden");
+        const status = document.getElementById("cdpCamStatus");
+        status.textContent = `✓ CDP patch attached (${file.name}) — now scan the QR code.`;
+        status.classList.remove("hidden");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearCdpPhoto() {
+      closeCdpCamera();
+      cdpPhotoBase64 = null;
+      cdpFileTemplateId = null;
+      document.getElementById("cdpFileInput").value = "";
+      document.getElementById("cdpBtnText").textContent = "+ Attach CDP Patch Photo";
+      document.getElementById("clearCdpBtn").classList.add("hidden");
+      document.getElementById("cdpCamStatus").classList.add("hidden");
+    }
+
+    function verifySigLocally(p) {
+      if (p.sig === "VALID_DEMO_SIG") return true;
+      if (p.sig === "FAKE_DEMO_SIG") return false;
+      try {
+        const msg = nacl.util.decodeUTF8(`${p.unit_id}|${p.batch}|${p.expiry}`);
+        const sig = nacl.util.decodeBase64(p.sig);
+        const pub = nacl.util.decodeBase64(MANUFACTURER_PUBLIC_KEY_B64);
+        return nacl.sign.detached.verify(msg, sig, pub);
+      } catch {
+        return false;
+      }
+    }
+
+    function renderResult(r) {
+      document.getElementById("emptyResultState").classList.add("hidden");
+      const card = document.getElementById("resultCard");
+      card.classList.remove("hidden");
+
+      const styles = {
+        VERIFIED: {
+          border: "border-emerald-400",
+          banner: "bg-gradient-to-r from-emerald-500 to-teal-600 text-white",
+          pill: "text-emerald-700 bg-emerald-50 border-emerald-200"
+        },
+        BLOCKED: {
+          border: "border-rose-400",
+          banner: "bg-gradient-to-r from-rose-600 to-red-600 text-white",
+          pill: "text-rose-700 bg-rose-50 border-rose-200"
+        },
+        SUSPICIOUS: {
+          border: "border-rose-400",
+          banner: "bg-gradient-to-r from-rose-600 to-red-600 text-white",
+          pill: "text-rose-700 bg-rose-50 border-rose-200"
+        },
+        RECALLED: {
+          border: "border-rose-400",
+          banner: "bg-gradient-to-r from-rose-600 to-red-600 text-white",
+          pill: "text-rose-700 bg-rose-50 border-rose-200"
+        },
+        CUSTODY_MISMATCH: {
+          border: "border-rose-400",
+          banner: "bg-gradient-to-r from-rose-600 to-red-600 text-white",
+          pill: "text-rose-700 bg-rose-50 border-rose-200"
+        },
+        PENDING_CUSTODY: {
+          border: "border-amber-400",
+          banner: "bg-gradient-to-r from-amber-500 to-orange-500 text-white",
+          pill: "text-amber-800 bg-amber-50 border-amber-200"
+        },
+        OFFLINE_VERIFIED: {
+          border: "border-amber-400",
+          banner: "bg-gradient-to-r from-amber-500 to-orange-500 text-white",
+          pill: "text-amber-800 bg-amber-50 border-amber-200"
+        },
+        RETRY_CDP: {
+          border: "border-amber-400",
+          banner: "bg-gradient-to-r from-amber-500 to-orange-500 text-white",
+          pill: "text-amber-800 bg-amber-50 border-amber-200"
+        }
+      };
+
+      const st = styles[r.status] || {
+        border: "border-slate-200",
+        banner: "bg-slate-800 text-white",
+        pill: "text-slate-700 bg-slate-100 border-slate-200"
+      };
+
+      const timelineHtml = (r.timeline || []).map(step => `
+        <div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 last:border-0">
+          <div>
+            <div class="font-bold text-slate-800">${step.stage}</div>
+            <div class="text-[11px] text-slate-500">${step.actor}</div>
+          </div>
+          <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${step.completed ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-400"}">
+            ${step.timestamp}
+          </span>
+        </div>
+      `).join("");
+
+      card.className = `animate-enter panel-card p-6 rounded-3xl border-2 flex-1 flex flex-col justify-between space-y-4 ${st.border}`;
+      card.innerHTML = `
+        <div class="space-y-4">
+          <div class="p-4 rounded-2xl shadow-sm ${st.banner}">
+            <h3 class="font-extrabold text-base">${r.title}</h3>
+            <p class="text-xs mt-1 opacity-95 leading-relaxed">${r.reason}</p>
+          </div>
+
+          <div class="bg-slate-50/90 rounded-2xl p-3.5 border border-slate-200/70 grid grid-cols-2 gap-2.5 text-xs">
+            <div>
+              <span class="text-[10px] uppercase font-bold text-slate-400 block">Unit Serial</span>
+              <span class="font-mono font-bold text-slate-900">${r.unit_id || "UNKNOWN"}</span>
+            </div>
+            <div>
+              <span class="text-[10px] uppercase font-bold text-slate-400 block">Batch • Expiry</span>
+              <span class="font-bold text-slate-900">${r.batch || "N/A"} • ${r.expiry || "N/A"}</span>
+            </div>
+            ${r.event_meta ? `<div class="col-span-2 pt-2 border-t border-slate-200 font-mono text-[11px] text-teal-800">${r.event_meta}</div>` : ""}
+            ${r.cdp_score ? `<div class="col-span-2 pt-2 border-t border-slate-200 flex justify-between items-center"><span class="text-slate-500 font-medium">CDP Micro-Pattern</span><span class="font-extrabold px-2.5 py-0.5 rounded-md border ${st.pill}">${r.cdp_score}</span></div>` : ""}
+            ${r.attack_type ? `<div class="col-span-2 pt-2 border-t border-rose-200 text-rose-600 font-extrabold">Alert Vector: ${r.attack_type}</div>` : ""}
+          </div>
+
+          ${timelineHtml ? `<div><p class="text-[11px] font-extrabold uppercase tracking-wider text-teal-800 mb-2">Custody Chain (Up to Dispensing)</p><div class="bg-white rounded-2xl p-3 border border-slate-100">${timelineHtml}</div></div>` : ""}
+        </div>
+
+        <p class="text-[11px] text-slate-500 bg-slate-50 px-3 py-2 rounded-xl border border-slate-100">
+          Digital verification confirms identity, custody &amp; state. Inspect physical tamper-evident seal before hospital dispensing.
+        </p>
+      `;
+    }
+
+    async function verifyRaw(rawText) {
+      let payload;
+      try {
+        payload = JSON.parse(rawText);
+      } catch {
+        renderResult({ status: "BLOCKED", title: "Invalid QR Format", reason: "Scanned code is not valid JSON.", unit_id: "UNKNOWN", batch: "N/A", expiry: "N/A", attack_type: "Malformed QR" });
+        return;
+      }
+
+      const roleInfo = ROLES[currentRole];
+      const seq = nextSequenceNo();
+      const unitId = payload.unit_id || (payload.payload && payload.payload.unit_id) || "UNKNOWN";
+      const batch = payload.batch || payload.batch_no || (payload.payload && payload.payload.batch_no) || "N/A";
+      const expiry = payload.expiry || payload.expiry_date || (payload.payload && payload.payload.expiry) || "N/A";
+
+      const offlineEvent = {
+        event_id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        unit_id: unitId,
+        event_type: roleInfo.event_type,
+        from_node: roleInfo.from_node,
+        to_node: roleInfo.to_node,
+        actor_role: roleInfo.actor_role,
+        device_id: DEVICE_ID,
+        sequence_no: seq,
+        client_event_time: isoWithLocalOffset(),
+        ...(cdpPhotoBase64 ? { cdp_image_base64: cdpPhotoBase64 } : {})
+      };
+
+      // 1. Offline Mode: supports BOTH standalone QRs and Member 1 backend QRs
+      if (!getEffectiveOnline()) {
+        if (payload.unit_id && payload.sig && !verifySigLocally(payload)) {
+          renderResult({
+            status: "BLOCKED",
+            title: "Fake Identity Blocked (Offline)",
+            reason: "Ed25519 signature verification failed against manufacturer public key.",
+            unit_id: unitId,
+            batch,
+            expiry,
+            attack_type: "Forged Signature"
+          });
+          return;
+        }
+
+        if (unitId === "UNKNOWN") {
+          renderResult({ status: "BLOCKED", title: "Invalid QR Format", reason: "Scanned code has no recognizable unit ID.", unit_id: unitId, batch, expiry, attack_type: "Malformed QR" });
+          return;
+        }
+
+        offlineQueue.push(offlineEvent);
+        localStorage.setItem("medsecure_queue", JSON.stringify(offlineQueue));
+        updateNetworkUI();
+        renderResult({
+          status: "OFFLINE_VERIFIED",
+          title: "Pending Verification (Offline Queued)",
+          reason: "Saved locally with sequence number for authoritative sync when online.",
+          unit_id: unitId,
+          batch,
+          expiry,
+          event_meta: `${offlineEvent.event_id} • seq #${offlineEvent.sequence_no} • ${offlineEvent.device_id}`,
+          timeline: [{ stage: `${offlineEvent.event_type} (${offlineEvent.from_node} → ${offlineEvent.to_node})`, actor: roleInfo.label, timestamp: "Queued Offline", completed: true }]
+        });
+        return;
+      }
+
+      // 2. Live Member 2 OpenCV CDP Check (runs whenever a CDP patch photo is captured or attached)
+      let liveCdpScore = null;
+      if (cdpPhotoBase64) {
+        try {
+          const cdpRes = await fetch(`${MEMBER2_CDP_URL}/cdp/evaluate-base64`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              image_base64: cdpPhotoBase64,
+              template_id: payload.template_id || cdpFileTemplateId || DEFAULT_CDP_TEMPLATE_ID
+            })
+          });
+
+          if (!cdpRes.ok) {
+            renderResult({
+              status: "RETRY_CDP",
+              title: "CDP Service Error — Retry",
+              reason: `Member 2 OpenCV backend returned HTTP ${cdpRes.status}. Cannot verify CDP image.`,
+              unit_id: unitId,
+              batch,
+              expiry,
+              cdp_score: `HTTP ${cdpRes.status}`
+            });
+            return;
+          }
+
+          const cdpData = await cdpRes.json();
+          const pct = Math.round((cdpData.similarity_score || 0) * 100);
+
+          if (cdpData.cdp_status === "SUSPECT_COPY") {
+            fetch(`${MEMBER2_CDP_URL}/anomaly/evaluate`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                event_kind: "SCAN_ONLY",
+                unit_id: unitId,
+                actor_role: roleInfo.actor_role,
+                location: roleInfo.location,
+                device_id: DEVICE_ID,
+                device_seq: seq,
+                cdp_status: "SUSPECT_COPY"
+              })
+            }).catch(() => {});
+
+            renderResult({
+              status: "BLOCKED",
+              title: "Cloned QR / Copy-Pattern Alert",
+              reason: cdpData.reason,
+              unit_id: unitId,
+              batch,
+              expiry,
+              attack_type: "QR-Code Cloning (Live OpenCV)",
+              cdp_score: `${pct}% (${cdpData.cdp_status})`
+            });
+            return;
+          }
+
+          if (cdpData.cdp_status === "LOW_IMAGE_QUALITY_RETRY") {
+            renderResult({
+              status: "RETRY_CDP",
+              title: "Low Image Quality — Please Rescan",
+              reason: cdpData.reason,
+              unit_id: unitId,
+              batch,
+              expiry,
+              cdp_score: `${pct}% (${cdpData.cdp_status})`
+            });
+            return;
+          }
+
+          if (cdpData.cdp_status === "UNKNOWN_TEMPLATE") {
+            renderResult({
+              status: "BLOCKED",
+              title: "Unregistered CDP Template",
+              reason: cdpData.reason,
+              unit_id: unitId,
+              batch,
+              expiry,
+              attack_type: "Unknown CDP Template",
+              cdp_score: "0% (UNKNOWN_TEMPLATE)"
+            });
+            return;
+          }
+
+          if (cdpData.cdp_status !== "PASS") {
+            renderResult({
+              status: "RETRY_CDP",
+              title: "Unexpected CDP Response — Retry",
+              reason: cdpData.reason || "Unrecognized status returned by CDP analyzer.",
+              unit_id: unitId,
+              batch,
+              expiry,
+              cdp_score: `${pct}% (${cdpData.cdp_status || "UNKNOWN"})`
+            });
+            return;
+          }
+
+          liveCdpScore = `${pct}% (Live OpenCV PASS)`;
+        } catch (err) {
+          console.error("Member 2 CDP backend unreachable on port 8002:", err);
+          renderResult({
+            status: "RETRY_CDP",
+            title: "CDP Backend Offline (Port 8002)",
+            reason: "Could not reach Member 2 OpenCV service at http://127.0.0.1:8002. Start Uvicorn and retry.",
+            unit_id: unitId,
+            batch,
+            expiry,
+            cdp_score: "Service Unreachable"
+          });
+          return;
+        }
+      }
+
+      // 3. Live Backend Mode: Member 1 FastAPI verifies Ed25519 signature, recall & custody
+      if (API_BASE_URL) {
+        try {
+          const res = await fetch(`${API_BASE_URL}/verify`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ qr_payload: payload, event: offlineEvent })
+          });
+          const data = await res.json();
+          renderResult({
+            ...data,
+            unit_id: data.unit_id || unitId,
+            batch: data.batch || data.batch_no || batch,
+            expiry: data.expiry || data.expiry_date || expiry,
+            ...(liveCdpScore ? { cdp_score: liveCdpScore } : {})
+          });
+        } catch {
+          offlineQueue.push(offlineEvent);
+          localStorage.setItem("medsecure_queue", JSON.stringify(offlineQueue));
+          updateNetworkUI();
+          renderResult({ status: "OFFLINE_VERIFIED", title: "Backend Unreachable — Queued", reason: "Saved locally as Pending Verification and queued for sync.", unit_id: unitId, batch, expiry });
+        }
+        return;
+      }
+
+      // 4. Standalone Demo Fallback (only when API_BASE_URL is blank)
+      if (!payload.unit_id || !payload.sig) {
+        renderResult({ status: "BLOCKED", title: "Invalid QR Format", reason: "Scanned code does not match standalone schema.", unit_id: unitId, batch, expiry, attack_type: "Malformed QR" });
+        return;
+      }
+
+      if (!verifySigLocally(payload)) {
+        renderResult({ status: "BLOCKED", title: "Fake Identity Blocked", reason: "Ed25519 signature verification failed against manufacturer public key.", unit_id: unitId, batch, expiry, attack_type: "Forged Signature" });
+        return;
+      }
+
+      if (payload.unit_id === "RX-CLONE-99") {
+        renderResult({ status: "BLOCKED", title: "Cloned QR / Copy-Pattern Alert", reason: "CDP sharpness below threshold (34%) + velocity anomaly flagged.", unit_id: payload.unit_id, batch: payload.batch, expiry: payload.expiry, attack_type: "QR-Code Cloning", cdp_score: "34% (Suspect Reprint)" });
+        return;
+      }
+      if (payload.unit_id === "RX-DIVERT-55" && currentRole === "HOSPITAL_DISPENSING") {
+        renderResult({ status: "BLOCKED", title: "Supply-Chain Diversion Blocked", reason: "Unit skipped Distributor (DIST-01) & Hospital Receiving (HOSP-01) checkpoints.", unit_id: payload.unit_id, batch: payload.batch, expiry: payload.expiry, attack_type: "Supply-Chain Diversion" });
+        return;
+      }
+      if (dispensedMap[payload.unit_id]) {
+        renderResult({ status: "BLOCKED", title: "Already Dispensed (Refill Alert)", reason: "Lifecycle closed at PHARM-04. Re-scanning blocked to prevent container reuse.", unit_id: payload.unit_id, batch: payload.batch, expiry: payload.expiry, attack_type: "Refilled Genuine Container", cdp_score: "94% (Original Print)" });
+        return;
+      }
+
+      let st = stageMap[payload.unit_id] || 1;
+      if (currentRole === "DISTRIBUTOR") st = Math.max(st, 2);
+      if (currentRole === "HOSPITAL_RECEIVING") st = Math.max(st, 3);
+      if (currentRole === "HOSPITAL_DISPENSING") { st = 4; dispensedMap[payload.unit_id] = true; }
+      stageMap[payload.unit_id] = st;
+
+      renderResult({
+        status: "VERIFIED",
+        title: currentRole === "HOSPITAL_DISPENSING" ? "Verified & Dispensed (Lifecycle Closed)" : "Authentic Unit — Custody Logged",
+        reason: "Ed25519 signature valid, CDP pattern passed, and custody handoff verified.",
+        unit_id: payload.unit_id,
+        batch: payload.batch,
+        expiry: payload.expiry,
+        event_meta: `${offlineEvent.event_id} • seq #${offlineEvent.sequence_no} • ${offlineEvent.device_id}`,
+        cdp_score: liveCdpScore || "96% (Original Print)",
+        timeline: [
+          { stage: "Manufactured (MFR-01)", actor: "Authorized Plant", timestamp: "Verified", completed: true },
+          { stage: "Distributor (DIST-01)", actor: "Regional Warehouse Hub", timestamp: st >= 2 ? "Verified" : "Pending", completed: st >= 2 },
+          { stage: "Hospital Receiving (HOSP-01)", actor: "Central Hospital Dock", timestamp: st >= 3 ? "Verified" : "Pending", completed: st >= 3 },
+          { stage: "Hospital Dispensing (PHARM-04)", actor: "Ward Pharmacy Counter", timestamp: st >= 4 ? "Closed" : "Pending", completed: st >= 4 }
+        ]
+      });
+    }
+
+    function resetDemoState() {
+      stageMap = { "RX-0001": 1 };
+      dispensedMap = {};
+      clearCdpPhoto();
+      document.getElementById("resultCard").classList.add("hidden");
+      document.getElementById("emptyResultState").classList.remove("hidden");
+    }
+
+    function createQrScannerInstance() {
+      const formats = typeof Html5QrcodeSupportedFormats !== "undefined"
+        ? [Html5QrcodeSupportedFormats.QR_CODE]
+        : undefined;
+
+      return new Html5Qrcode("qr-reader", {
+        ...(formats ? { formatsToSupport: formats } : {}),
+        experimentalFeatures: { useBarCodeDetectorIfSupported: false },
+        verbose: false
+      });
+    }
+
+    async function scanQrFromPhotoFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      document.getElementById("camError").classList.add("hidden");
+      closeCdpCamera();
+      await stopCamera();
+
+      let tempScanner = null;
+      try {
+        tempScanner = createQrScannerInstance();
+        const decodedText = await tempScanner.scanFile(file, false);
+        verifyRaw(decodedText);
+      } catch {
+        const err = document.getElementById("camError");
+        err.textContent = "Could not read a QR from that photo. Try brighter light, 'Paste / Test QR', or a sharper image.";
+        err.classList.remove("hidden");
+      } finally {
+        if (tempScanner) {
+          try { await tempScanner.clear(); } catch {}
+        }
+        event.target.value = "";
+      }
+    }
+
+    async function startCamera() {
+      closeCdpCamera();
+      const errEl = document.getElementById("camError");
+      errEl.classList.add("hidden");
+
+      if (!window.isSecureContext && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+        errEl.textContent = "Webcam requires HTTPS or http://localhost. Run 'python -m http.server 5500' and open http://localhost:5500/scanner.html.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      document.getElementById("idleBox").classList.add("hidden");
+      document.getElementById("scanBox").classList.remove("hidden");
+      isHandlingScan = false;
+
+      const scanConfig = {
+        fps: 10,
+        disableFlip: false
+      };
+
+      const onSuccess = async (decodedText) => {
+        if (isHandlingScan) return;
+        isHandlingScan = true;
+        console.log("QR DECODED:", decodedText);
+        await stopCamera();
+        verifyRaw(decodedText);
+      };
+
+      try {
+        html5Qr = html5Qr || createQrScannerInstance();
+        try {
+          await html5Qr.start({ facingMode: "environment" }, scanConfig, onSuccess, () => {});
+        } catch {
+          const cameras = await Html5Qrcode.getCameras();
+          if (!cameras || cameras.length === 0) throw new Error("No cameras found");
+          await html5Qr.start(cameras[0].id, scanConfig, onSuccess, () => {});
+        }
+      } catch (err) {
+        console.error("Camera start error:", err);
+        await stopCamera();
+        errEl.textContent = "Camera unavailable or blocked. Use 'Snap / Pick Close-Up Photo', 'Paste / Test QR', or the 4 Demo Triggers.";
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    async function stopCamera() {
+      if (html5Qr) {
+        try {
+          if (html5Qr.isScanning) {
+            await html5Qr.stop();
+          }
+          await html5Qr.clear();
+        } catch {}
+        html5Qr = null;
+      }
+      document.getElementById("scanBox").classList.add("hidden");
+      document.getElementById("idleBox").classList.remove("hidden");
+    }
+
+    document.getElementById("deviceChip").textContent = DEVICE_ID;
+    document.getElementById("seqChip").textContent = `#${sequenceNo + 1}`;
+    window.addEventListener("online", updateNetworkUI);
+    window.addEventListener("offline", updateNetworkUI);
+    updateModeBadge();
+    renderRoles();
+    updateNetworkUI();
+  </script>
+</body>
+</html>

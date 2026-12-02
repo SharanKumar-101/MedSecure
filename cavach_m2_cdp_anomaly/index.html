@@ -1,0 +1,2314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedSecure — Unified Supply-Chain Integrity Platform</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://unpkg.com/tweetnacl@1.0.3/nacl-fast.min.js"></script>
+  <script src="https://unpkg.com/tweetnacl-util@0.15.1/nacl-util.min.js"></script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 10% 10%, rgba(16, 185, 129, 0.12) 0%, transparent 40%),
+        radial-gradient(circle at 90% 15%, rgba(6, 182, 212, 0.12) 0%, transparent 40%),
+        linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+    }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .hidden-view { display: none !important; }
+    .glass-bar {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(16px);
+    }
+    .panel-card {
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 12px 32px -10px rgba(15, 23, 42, 0.08), 0 2px 8px -2px rgba(16, 185, 129, 0.06);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn-gradient {
+      background: linear-gradient(135deg, #059669 0%, #0d9488 55%, #0284c7 100%);
+      box-shadow: 0 10px 24px -6px rgba(13, 148, 136, 0.45);
+      transition: all 0.2s ease;
+    }
+    .btn-gradient:hover {
+      transform: translateY(-1.5px);
+      box-shadow: 0 14px 28px -6px rgba(13, 148, 136, 0.6);
+    }
+    .nav-tab {
+      padding: 0.45rem 0.95rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #475569;
+      transition: all 0.18s ease;
+      cursor: pointer;
+    }
+    .nav-tab:hover {
+      color: #0f766e;
+      background: #f0fdfa;
+    }
+    .nav-tab.active {
+      background: linear-gradient(135deg, #059669 0%, #0d9488 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 16px -4px rgba(13, 148, 136, 0.45);
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-enter { animation: fadeSlideUp 0.26s ease-out forwards; }
+  </style>
+</head>
+<body class="min-h-screen text-slate-900 pb-16 antialiased">
+
+  <!-- ============================================================ -->
+  <!-- 1. ROLE-BASED LOGIN GATEWAY                                  -->
+  <!-- ============================================================ -->
+  <section id="loginGateway" class="min-h-screen flex items-center justify-center p-4 sm:p-6">
+    <form id="loginForm" onsubmit="handleLogin(event)" class="panel-card animate-enter w-full max-w-xl rounded-3xl border border-emerald-100 p-6 sm:p-7 space-y-5">
+      <div class="flex items-center gap-3 pb-4 border-b border-slate-100">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-600 text-white flex items-center justify-center font-extrabold text-xl shadow-md">
+          M+
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold tracking-tight text-slate-900">
+            Med<span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-teal-600">Secure</span> Portal
+          </h1>
+          <p class="text-xs text-slate-500">Unified QR Issuance, Copy-Detection Scanner &amp; Custody Console</p>
+        </div>
+      </div>
+
+      <div>
+        <span class="block text-[11px] font-extrabold uppercase tracking-wider text-teal-700 mb-2">
+          Select Supply-Chain Role
+        </span>
+        <div id="roleSelectGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"></div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div>
+          <label for="loginIdInput" class="block font-bold text-slate-700 mb-1">Login ID</label>
+          <input id="loginIdInput" type="text" placeholder="e.g. mfr_admin" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-mono text-xs text-slate-900 focus:outline-none focus:border-teal-500" />
+        </div>
+        <div>
+          <label for="loginPassInput" class="block font-bold text-slate-700 mb-1">Password</label>
+          <input id="loginPassInput" type="password" placeholder="Enter Password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-mono text-xs text-slate-900 focus:outline-none focus:border-teal-500" />
+        </div>
+      </div>
+
+      <p id="loginMsg" class="hidden-view text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-3.5 py-2.5 rounded-xl"></p>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 text-[11px] font-mono text-slate-500">
+        <span>mfr_admin/mfr123 • dist_hub/dist123 • hosp_rx/hosp123 • shop_retail/shop123</span>
+        <button type="submit" class="btn-gradient px-6 py-2.5 rounded-xl text-xs font-extrabold text-white cursor-pointer">
+          Sign In →
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ============================================================ -->
+  <!-- 2. UNIFIED APPLICATION SHELL                                 -->
+  <!-- ============================================================ -->
+  <div id="appShell" class="hidden-view">
+
+    <!-- Unified Sticky Glass Header -->
+    <header class="glass-bar border-b border-emerald-100 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-600 text-white flex items-center justify-center font-extrabold text-lg shadow-md">
+            M+
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-lg font-extrabold tracking-tight text-slate-900">
+                Med<span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-teal-600">Secure</span>
+              </h1>
+              <span id="activeRoleBadge" class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-900 text-teal-300">
+                MANUFACTURER • MFR-01
+              </span>
+              <span id="modeBadge" class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                Standalone + Live CDP
+              </span>
+            </div>
+            <p id="roleSubline" class="text-xs text-slate-500">Unified Verification &amp; Supply-Chain Integrity Console</p>
+          </div>
+        </div>
+
+        <!-- Primary Navigation Tabs -->
+        <nav class="flex flex-wrap items-center gap-1.5 bg-slate-100/90 p-1 rounded-full border border-slate-200/80">
+          <button id="navTabScanner" type="button" onclick="switchMainTab('scanner')" class="nav-tab active">
+            Package Scanner
+          </button>
+          <button id="navTabConsole" type="button" onclick="switchMainTab('console')" class="nav-tab">
+            Incident Console
+          </button>
+          <button id="navTabManufacturer" type="button" onclick="switchMainTab('manufacturer')" class="nav-tab hidden-view">
+            Manufacturer QR Studio
+          </button>
+        </nav>
+
+        <!-- Utility Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="toggleConfigDrawer()" class="text-xs px-3 py-1.5 rounded-full font-bold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+            ⚙ API &amp; Key Setup
+          </button>
+
+          <button id="queueBtn" type="button" onclick="toggleQueueDrawer()" class="hidden text-xs px-3 py-1.5 rounded-full font-bold border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 transition cursor-pointer">
+            Offline Queue (<span id="queueCount">0</span>)
+          </button>
+
+          <button type="button" onclick="toggleSimulatedNetwork()" id="netBadge" title="Click to toggle Online / Offline mode" class="text-xs px-3 py-1.5 rounded-full font-bold flex items-center gap-1.5 border bg-emerald-50 border-emerald-200 text-emerald-700 cursor-pointer transition">
+            <span id="netDot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span id="netLabel">Online</span>
+          </button>
+
+          <button type="button" onclick="logoutToLogin()" class="text-xs px-3 py-1.5 rounded-full font-bold border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition cursor-pointer">
+            Logout
+          </button>
+        </div>
+      </div>
+
+      <!-- Unified API & Key Configuration Drawer -->
+      <div id="configDrawer" class="hidden border-t border-slate-200 bg-white/95 px-4 sm:px-6 py-4 animate-enter">
+        <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Backend API URL (Blank = Mock)</label>
+            <input id="cfgApiUrl" type="text" placeholder="http://localhost:8000" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">CDP OpenCV URL</label>
+            <input id="cfgCdpUrl" type="text" placeholder="http://127.0.0.1:8002" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Manufacturer API Key (Bearer)</label>
+            <input id="cfgMfrKey" type="password" placeholder="From backend .env" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Ed25519 Public Key (B64)</label>
+            <input id="cfgPubKey" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Device ID &amp; Sync Key</label>
+            <div class="flex gap-1.5">
+              <input id="cfgDeviceId" type="text" class="w-1/2 px-2.5 py-2 rounded-xl border border-slate-200 font-mono text-xs" />
+              <select id="cfgSyncKey" class="w-1/2 px-2 py-2 rounded-xl border border-slate-200 font-mono text-xs bg-white">
+                <option value="events">events</option>
+                <option value="scans">scans</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex items-end gap-1.5">
+            <button type="button" onclick="saveConfig()" class="flex-1 py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold transition cursor-pointer">
+              Save
+            </button>
+            <button type="button" onclick="switchToMockMode()" class="py-2 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">
+              Mock
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Offline Queue Drawer -->
+      <div id="queueDrawer" class="hidden border-t border-amber-200 bg-amber-50/95 px-4 sm:px-6 py-4 animate-enter">
+        <div class="max-w-7xl mx-auto flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-900">Queued Offline Events (Ready for POST /sync-offline)</h3>
+              <p class="text-[11px] text-amber-800">Includes event_id, unit_id, event_type, from_node, to_node, actor_role, device_id, sequence_no, and client_event_time.</p>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" onclick="syncQueue(true)" class="text-xs px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">
+                Sync Now
+              </button>
+              <button type="button" onclick="clearOfflineQueue()" class="text-xs px-3.5 py-1.5 rounded-xl bg-white border border-amber-300 text-amber-900 font-bold cursor-pointer">
+                Clear Queue
+              </button>
+            </div>
+          </div>
+          <pre id="queueJsonPreview" class="bg-slate-900 text-emerald-300 p-3 rounded-2xl text-[11px] font-mono overflow-x-auto max-h-44"></pre>
+        </div>
+      </div>
+    </header>
+
+    <!-- ============================================================ -->
+    <!-- VIEW A: PACKAGE SCANNER (MEMBER 3 + LIVE CDP CAMERA)         -->
+    <!-- ============================================================ -->
+    <main id="viewScanner" class="max-w-7xl mx-auto px-4 sm:px-6 pt-7 animate-enter">
+      <div class="flex flex-col lg:flex-row items-stretch gap-6">
+
+        <!-- Column 1: Demo Triggers -->
+        <div class="w-full lg:w-1/3 flex flex-col gap-6">
+          <section class="panel-card p-6 rounded-3xl border border-indigo-100">
+            <div class="flex items-center justify-between mb-3.5">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">One-Click Demo Triggers</span>
+              <button type="button" onclick="resetDemoState()" class="text-[11px] font-bold text-slate-600 hover:text-emerald-700 bg-slate-100 hover:bg-emerald-50 px-3 py-1 rounded-full transition cursor-pointer">
+                Reset State
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <button type="button" onclick='verifyRaw(JSON.stringify({unit_id:"RX-0001",batch:"B-904",expiry:"2028-06-30",sig:"VALID_DEMO_SIG"}))' class="p-3 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 border border-emerald-200 text-left transition cursor-pointer">
+                <div class="font-extrabold text-emerald-900">1. Genuine Unit</div>
+                <div class="text-[11px] text-emerald-700 mt-0.5">Verify / Advance Node</div>
+              </button>
+              <button type="button" onclick='verifyRaw(JSON.stringify({unit_id:"RX-FAKE-00",batch:"B-000",expiry:"2029-01-01",sig:"FAKE_DEMO_SIG"}))' class="p-3 rounded-2xl bg-gradient-to-br from-rose-50 to-orange-50 hover:from-rose-100 hover:to-orange-100 border border-rose-200 text-left transition cursor-pointer">
+                <div class="font-extrabold text-rose-900">2. Fake Identity</div>
+                <div class="text-[11px] text-rose-700 mt-0.5">Invalid signature</div>
+              </button>
+              <button type="button" onclick='verifyRaw(JSON.stringify({unit_id:"RX-CLONE-99",batch:"B-904",expiry:"2028-06-30",sig:"VALID_DEMO_SIG"}))' class="p-3 rounded-2xl bg-gradient-to-br from-fuchsia-50 to-rose-50 hover:from-fuchsia-100 hover:to-rose-100 border border-fuchsia-200 text-left transition cursor-pointer">
+                <div class="font-extrabold text-fuchsia-900">3. Cloned QR</div>
+                <div class="text-[11px] text-fuchsia-700 mt-0.5">CDP copy alert</div>
+              </button>
+              <button type="button" onclick='verifyRaw(JSON.stringify({unit_id:"RX-DIVERT-55",batch:"B-904",expiry:"2028-06-30",sig:"VALID_DEMO_SIG"}))' class="p-3 rounded-2xl bg-gradient-to-br from-amber-50 to-yellow-50 hover:from-amber-100 hover:to-yellow-100 border border-amber-200 text-left transition cursor-pointer">
+                <div class="font-extrabold text-amber-900">4. Diverted Unit</div>
+                <div class="text-[11px] text-amber-700 mt-0.5">Test at Hospital</div>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <!-- Column 2: QR Scanner & Live OpenCV CDP Capture -->
+        <div class="w-full lg:w-1/3 flex flex-col">
+          <section class="panel-card p-6 rounded-3xl border border-teal-100 flex-1 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-teal-700">2. Package Verification</span>
+                <div class="flex rounded-xl bg-slate-100 p-1 text-[11px] font-bold">
+                  <button id="tabCamBtn" type="button" onclick="switchScannerTab('camera')" class="px-2.5 py-1 rounded-lg bg-white text-teal-700 shadow-sm transition cursor-pointer">Webcam QR</button>
+                  <button id="tabJsonBtn" type="button" onclick="switchScannerTab('manual')" class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">Paste / Test QR</button>
+                </div>
+              </div>
+
+              <div id="cameraTabPanel" class="text-center">
+                <div id="idleBox" class="py-4 flex flex-col items-center">
+                  <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-emerald-500/15 to-cyan-500/15 border border-teal-200 text-teal-700 flex items-center justify-center font-extrabold text-xl mb-3">
+                    QR
+                  </div>
+                  <h2 class="text-base font-extrabold text-slate-900">Scan Signed Package Label</h2>
+                  <p class="text-xs text-slate-500 mt-1 max-w-xs leading-relaxed">
+                    Capture the CDP patch first (optional), then scan the Ed25519-signed QR code on the package.
+                  </p>
+
+                  <div class="w-full mt-4 flex flex-col gap-2">
+                    <button type="button" onclick="startCamera()" class="btn-gradient w-full py-3.5 text-white font-extrabold text-sm rounded-2xl cursor-pointer">
+                      Start Webcam Scan
+                    </button>
+
+                    <input id="qrPhotoFileInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="scanQrFromPhotoFile(event)" />
+                    <button type="button" onclick="document.getElementById('qrPhotoFileInput').click()" class="w-full py-2.5 px-3 rounded-2xl border border-teal-200 bg-teal-50/60 hover:bg-teal-50 text-teal-900 text-xs font-bold transition cursor-pointer">
+                      Snap / Pick Close-Up Photo for Small QR
+                    </button>
+                  </div>
+                </div>
+
+                <div id="scanBox" class="hidden space-y-2.5">
+                  <div id="qr-reader" class="w-full overflow-hidden rounded-2xl border-2 border-teal-500"></div>
+                  <button type="button" onclick="stopCamera()" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl cursor-pointer">
+                    Stop Webcam
+                  </button>
+                </div>
+
+                <p id="camError" class="hidden mt-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 p-2.5 rounded-xl"></p>
+              </div>
+
+              <div id="manualTabPanel" class="hidden space-y-2.5">
+                <label class="block text-[11px] font-bold text-slate-600">Paste Signed QR JSON Payload:</label>
+                <textarea id="manualQrInput" rows="4" class="w-full p-3 rounded-2xl border border-slate-200 font-mono text-xs focus:outline-none focus:border-teal-500">{"unit_id":"RX-0001","batch":"B-904","expiry":"2028-06-30","sig":"VALID_DEMO_SIG"}</textarea>
+                <button type="button" onclick="verifyRaw(document.getElementById('manualQrInput').value)" class="btn-gradient w-full py-3 text-white font-extrabold text-xs rounded-2xl cursor-pointer">
+                  Verify Custom QR Payload
+                </button>
+              </div>
+
+              <!-- CDP Patch Section -->
+              <div class="mt-5 pt-4 border-t border-slate-100">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-[11px] font-bold text-slate-600">Copy-Detection Pattern (CDP) Image</span>
+                  <span class="text-[10px] text-teal-700 font-bold">Live OpenCV CDP</span>
+                </div>
+
+                <button type="button" onclick="openCdpCamera()" class="w-full mb-2 py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer">
+                  📷 Capture CDP Patch via Camera
+                </button>
+
+                <div id="cdpCamWrap" class="hidden mb-2 p-2 rounded-xl border border-emerald-300 bg-slate-900 text-center space-y-2">
+                  <video id="cdpVideo" autoplay playsinline class="w-full max-h-44 rounded-lg object-cover"></video>
+                  <div class="flex gap-2 justify-center">
+                    <button type="button" onclick="snapCdpCamera()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-600 text-white cursor-pointer">
+                      Snap CDP Photo
+                    </button>
+                    <button type="button" onclick="closeCdpCamera()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-600 hover:bg-slate-700 text-white cursor-pointer">
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+
+                <p id="cdpCamStatus" class="hidden text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-lg mb-2"></p>
+
+                <div class="flex items-center gap-2">
+                  <input id="cdpFileInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleCdpUpload(event)" />
+                  <button type="button" onclick="document.getElementById('cdpFileInput').click()" class="flex-1 py-2.5 px-3.5 rounded-xl border-2 border-dashed border-teal-300 bg-teal-50/40 hover:bg-teal-50 text-teal-800 text-xs font-bold transition cursor-pointer">
+                    <span id="cdpBtnText">+ Attach CDP Patch Photo</span>
+                  </button>
+                  <button id="clearCdpBtn" type="button" onclick="clearCdpPhoto()" class="hidden py-2.5 px-3 rounded-xl border border-rose-200 bg-rose-50 text-xs font-bold text-rose-600 cursor-pointer">
+                    ✕
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400 font-mono">
+              <span>DEVICE: <strong id="deviceChip" class="text-slate-700">PHONE-01</strong></span>
+              <span>NEXT SEQ: <strong id="seqChip" class="text-slate-700">#1</strong></span>
+            </div>
+          </section>
+        </div>
+
+        <!-- Column 3: Verification Result Card -->
+        <div class="w-full lg:w-1/3 flex flex-col">
+          <section id="emptyResultState" class="panel-card p-7 rounded-3xl border border-slate-100 flex-1 flex flex-col items-center justify-center text-center">
+            <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200/70 flex items-center justify-center font-extrabold text-lg mb-3">
+              ✓
+            </div>
+            <h3 class="text-sm font-extrabold text-slate-800">3. Verification Result</h3>
+            <p class="text-xs text-slate-500 mt-1 max-w-xs leading-relaxed">
+              Scan a QR label or trigger any scenario on the left to inspect Ed25519 verification, live OpenCV CDP match score, and custody trail.
+            </p>
+          </section>
+
+          <section id="resultCard" class="hidden animate-enter panel-card p-6 rounded-3xl border-2 flex-1 flex flex-col justify-between space-y-4"></section>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- ============================================================ -->
+    <!-- VIEW B: OPERATOR & INCIDENT CONSOLE (MEMBER 4 IN M3 THEME)   -->
+    <!-- ============================================================ -->
+    <main id="viewConsole" class="hidden-view max-w-7xl mx-auto px-4 sm:px-6 pt-7 space-y-6 animate-enter">
+
+      <!-- Scope Banner & Refresh Bar -->
+      <section class="panel-card rounded-2xl px-5 py-3.5 border border-emerald-100 border-l-4 border-l-teal-600 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-700">
+        <div class="flex-1 min-w-[240px]">
+          <strong class="text-teal-700">Verification Scope:</strong> Verifies cryptographic unit identity, supply-chain custody handoffs, lifecycle closure, and experimental copy-detection (CDP) signals. Physical tamper-evident seals bind the unit to its contents.
+          <span id="consoleBackendMsg" class="block mt-1 font-bold text-teal-700"></span>
+        </div>
+        <button type="button" onclick="refreshConsole()" class="btn-gradient text-xs px-4 py-2 rounded-xl font-bold text-white cursor-pointer">
+          Refresh Live Data
+        </button>
+      </section>
+
+      <!-- KPI Strip -->
+      <section id="kpiStrip" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div id="kpiVerifiedBox" class="panel-card rounded-2xl p-5 border border-emerald-100">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 block">Verified Units</span>
+          <strong id="kpiVerified" class="text-3xl font-extrabold text-emerald-600 mt-1 block">0</strong>
+        </div>
+        <div class="panel-card rounded-2xl p-5 border border-rose-100">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 block">Flagged / Quarantined</span>
+          <strong id="kpiFlagged" class="text-3xl font-extrabold text-rose-600 mt-1 block">0</strong>
+        </div>
+        <div id="kpiOfflineBox" class="panel-card rounded-2xl p-5 border border-cyan-100">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 block">Offline Scans Synced</span>
+          <strong id="kpiOffline" class="text-3xl font-extrabold text-cyan-600 mt-1 block">0</strong>
+        </div>
+      </section>
+
+      <!-- 3-Column Console Workspace -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+
+        <!-- Column 1: Quick Unit & Attack Presets -->
+        <div class="panel-card rounded-3xl border border-emerald-100 p-6 flex flex-col justify-between space-y-5">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-teal-700">1. Quick Unit Lookups</span>
+              <button type="button" onclick="resetDemoData()" class="text-[11px] font-bold text-slate-600 hover:text-emerald-700 bg-slate-100 hover:bg-emerald-50 px-3 py-1 rounded-full transition cursor-pointer">
+                Reset Mock
+              </button>
+            </div>
+            <p id="presetRoleNote" class="text-xs text-slate-500 mb-3">Click any unit to inspect its custody trail:</p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5 text-xs">
+              <button type="button" onclick="selectUnitPreset('MED-001')" class="p-3 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 border border-emerald-200 text-left transition cursor-pointer">
+                <div class="font-extrabold text-emerald-900">MED-001 • Live Registered Unit</div>
+                <div class="text-[11px] text-emerald-700 mt-0.5">Track live SQLite custody handoffs</div>
+              </button>
+
+              <button type="button" onclick="selectUnitPreset('MED-002')" class="p-3 rounded-2xl bg-gradient-to-br from-rose-50 to-orange-50 hover:from-rose-100 hover:to-orange-100 border border-rose-200 text-left transition cursor-pointer">
+                <div class="font-extrabold text-rose-900">MED-002 • Live Recalled Batch</div>
+                <div class="text-[11px] text-rose-700 mt-0.5">Batch B-BAD recall tracking</div>
+              </button>
+
+              <button type="button" onclick="selectUnitPreset('MS-101')" class="p-3 rounded-2xl bg-slate-50 hover:bg-emerald-50/70 border border-slate-200 text-left transition cursor-pointer">
+                <div class="font-extrabold text-slate-800">MS-101 • Mock Dispensed Unit</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">Full 4-stage mock custody trail</div>
+              </button>
+
+              <button type="button" onclick="selectUnitPreset('MS-102')" class="p-3 rounded-2xl bg-slate-50 hover:bg-emerald-50/70 border border-slate-200 text-left transition cursor-pointer">
+                <div class="font-extrabold text-slate-800">MS-102 • Mock Cloned QR</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">CDP copy + velocity anomaly demo</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between font-mono">
+            <span id="consoleNodeTag">NODE: MFR-01 (P1)</span>
+            <span>MEDSECURE v1.0</span>
+          </div>
+        </div>
+
+        <!-- Column 2: Unit Lifecycle Lookup -->
+        <div class="panel-card rounded-3xl border border-teal-100 p-6 flex flex-col justify-between space-y-4">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-teal-700">2. Unit Lifecycle Lookup</span>
+              <span id="lookupBadgeTag" class="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-slate-900 text-teal-300">
+                P1 • FULL TRAIL
+              </span>
+            </div>
+
+            <div class="flex gap-2 mb-4">
+              <input id="unitSearchInput" type="text" placeholder="Enter Unit ID (e.g. MED-001)" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-mono text-xs text-slate-900 focus:outline-none focus:border-teal-500" />
+              <button id="unitSearchBtn" type="button" class="btn-gradient px-4 py-2 rounded-xl text-xs font-extrabold text-white cursor-pointer">
+                Track
+              </button>
+            </div>
+
+            <div id="unitResult" class="space-y-3"></div>
+          </div>
+
+          <p id="lookupRoleNote" class="text-[11px] text-slate-500 bg-slate-50 px-3 py-2 rounded-xl border border-slate-100">
+            Tracks unit transitions from Manufacturer to Hospital Dispensing and flags out-of-sequence activity.
+          </p>
+        </div>
+
+        <!-- Column 3: Incident Triage Feed -->
+        <div class="panel-card rounded-3xl border border-rose-100 p-6 flex flex-col justify-between space-y-4">
+          <div>
+            <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-slate-100">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-rose-700">3. Incident Triage Feed</span>
+              <span id="incidentCount" class="text-[11px] font-extrabold px-3 py-0.5 rounded-full bg-rose-600 text-white">
+                0 Active
+              </span>
+            </div>
+
+            <div id="incidentList" class="space-y-3 max-h-[430px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <p id="incidentRoleNote" class="text-[11px] text-slate-500 bg-slate-50 px-3 py-2 rounded-xl border border-slate-100">
+            Quarantine suspicious units immediately and coordinate physical inspection with pharmacy staff.
+          </p>
+        </div>
+
+      </section>
+    </main>
+
+    <!-- ============================================================ -->
+    <!-- VIEW C: MANUFACTURER QR STUDIO & BATCH RECALL (MFR ONLY)     -->
+    <!-- ============================================================ -->
+    <main id="viewManufacturer" class="hidden-view max-w-7xl mx-auto px-4 sm:px-6 pt-7 animate-enter">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+
+        <!-- Left Card: Register Unit & Generate Signed QR -->
+        <section class="panel-card rounded-3xl border border-emerald-100 p-6 space-y-5">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+              <span class="text-xs font-extrabold uppercase tracking-wider text-teal-700">1. Unit Registration &amp; Ed25519 QR Issuance</span>
+              <p class="text-xs text-slate-500 mt-0.5">Registers unit in SQLite and generates a cryptographically signed QR PNG without Swagger.</p>
+            </div>
+            <span class="font-mono text-[10px] font-bold px-2.5 py-1 rounded-md bg-slate-900 text-teal-300">MFR-ONLY</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Unit ID</label>
+              <input id="mfrUnitId" type="text" value="MED-005" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:border-teal-500" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Product ID</label>
+              <input id="mfrProductId" type="text" value="PARA-500" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:border-teal-500" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Batch Number</label>
+              <input id="mfrBatchNo" type="text" value="B-904" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:border-teal-500" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Expiry Date (YYYY-MM-DD)</label>
+              <input id="mfrExpiry" type="text" value="2028-06-30" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:border-teal-500" />
+            </div>
+          </div>
+
+          <button type="button" onclick="registerAndGenerateQr()" class="btn-gradient w-full py-3 rounded-2xl text-xs font-extrabold text-white cursor-pointer">
+            Register Unit &amp; Generate Signed QR
+          </button>
+
+          <p id="mfrQrStatus" class="hidden text-xs font-bold px-3.5 py-2.5 rounded-xl border"></p>
+
+          <!-- Generated QR Preview -->
+          <div id="mfrQrPreviewWrap" class="hidden p-4 rounded-2xl bg-slate-50 border border-teal-200 flex flex-col sm:flex-row items-center gap-4">
+            <img id="mfrQrImg" alt="Generated Signed QR" class="w-40 h-40 rounded-xl border border-slate-200 bg-white p-2 object-contain shadow-sm" />
+            <div class="flex-1 space-y-2 text-xs text-center sm:text-left">
+              <div id="mfrQrMeta" class="font-mono font-bold text-slate-800"></div>
+              <p class="text-[11px] text-slate-500">Pair this signed QR with your registered CDP micro-pattern template (<span class="font-mono font-bold text-teal-700">TPL-RX-101</span>) on the package label.</p>
+              <a id="mfrQrDownloadLink" href="#" download="unit-qr.png" class="inline-block px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
+                Download QR PNG
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Card: Emergency Batch Recall -->
+        <section class="panel-card rounded-3xl border border-rose-100 p-6 space-y-5">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+              <span class="text-xs font-extrabold uppercase tracking-wider text-rose-700">2. Emergency Batch Recall</span>
+              <p class="text-xs text-slate-500 mt-0.5">Immediately blocks dispensing of every medicine unit belonging to a compromised batch.</p>
+            </div>
+            <span class="font-mono text-[10px] font-bold px-2.5 py-1 rounded-md bg-rose-600 text-white">ALERT</span>
+          </div>
+
+          <div class="space-y-3 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Batch Number to Recall</label>
+                <input id="recallBatchNo" type="text" placeholder="e.g. B-BAD" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:border-rose-500" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Product ID</label>
+                <input id="recallProductId" type="text" value="PARA-500" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:border-rose-500" />
+              </div>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Recall Reason</label>
+              <input id="recallReason" type="text" value="Contaminated batch detected during QA inspection" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-rose-500" />
+            </div>
+          </div>
+
+          <button type="button" onclick="triggerBatchRecall()" class="w-full py-3 rounded-2xl text-xs font-extrabold text-white bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 shadow-md transition cursor-pointer">
+            Trigger Immediate Batch Recall
+          </button>
+
+          <p id="mfrRecallStatus" class="hidden text-xs font-bold px-3.5 py-2.5 rounded-xl border"></p>
+
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 space-y-1">
+            <div class="font-extrabold text-slate-800">Setup Note:</div>
+            <p>Make sure your <strong>Backend API URL</strong> (<span class="font-mono">http://localhost:8000</span>) and <strong>Manufacturer API Key</strong> (from <span class="font-mono">.env</span>) are saved in <strong>⚙ API &amp; Key Setup</strong> in the top bar.</p>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+  </div>
+
+  <script>
+    // ============================================================
+    // SHARED CONFIGURATION & STATE
+    // ============================================================
+    const DEFAULT_CDP_TEMPLATE_ID = "TPL-RX-101";
+
+    let API_BASE_URL = localStorage.getItem("medsecure_api_url") || "";
+    let MEMBER2_CDP_URL = localStorage.getItem("medsecure_cdp_url") || "http://127.0.0.1:8002";
+    let MFR_API_KEY = localStorage.getItem("medsecure_mfr_key") || "";
+    let MANUFACTURER_PUBLIC_KEY_B64 = localStorage.getItem("medsecure_pub_key") || "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=";
+    let DEVICE_ID = localStorage.getItem("medsecure_device_id") || "PHONE-01";
+    let SYNC_ARRAY_KEY = localStorage.getItem("medsecure_sync_key") || "events";
+
+    const CREDENTIAL_USERS = {
+      mfr_admin: {
+        password: "mfr123",
+        role: "MANUFACTURER",
+        priority: 1,
+        label: "Manufacturer",
+        summary: "P1: QR Issuance, Batch Recall, Scanner & All Alerts",
+        node: "MFR-01",
+        defaultScannerRole: "MANUFACTURER",
+        subline: "Manufacturer Priority 1 • QR Studio, Full Custody & All Alerts",
+        presetNote: "Priority 1 (Manufacturer): Full inspection across batch issuance, custody trail, and all alerts.",
+        lookupTag: "P1 • FULL TRAIL",
+        lookupNote: "Shows batch code, expiry, status, and complete custody history.",
+        incidentNote: "All active supply-chain and signature incidents shown with direct Quarantine control.",
+        showBatch: true,
+        allSteps: true,
+        maxSteps: 4,
+        showActor: true,
+        showTime: true,
+        canQuarantine: true,
+        canIssueQr: true,
+        incidents: ["INC-01", "INC-02", "INC-03"]
+      },
+      dist_hub: {
+        password: "dist123",
+        role: "DISTRIBUTOR",
+        priority: 2,
+        label: "Distributor",
+        summary: "P2: Hub Scanner, Custody Trail & Clone/Diversion Alerts",
+        node: "DIST-01",
+        defaultScannerRole: "DISTRIBUTOR",
+        subline: "Distributor Priority 2 • Hub Handoffs & Diversion Alerts",
+        presetNote: "Priority 2 (Distributor): Focused on hub handoffs, diversion/clone alerts, and quarantine.",
+        lookupTag: "P2 • HUB TRAIL",
+        lookupNote: "Shows batch, expiry, and custody hops through hub checkpoints.",
+        incidentNote: "Shows cloning and diversion alerts relevant to distribution hubs.",
+        showBatch: true,
+        allSteps: false,
+        maxSteps: 3,
+        showActor: true,
+        showTime: true,
+        canQuarantine: true,
+        canIssueQr: false,
+        incidents: ["INC-01", "INC-03"]
+      },
+      hosp_rx: {
+        password: "hosp123",
+        role: "HOSPITAL",
+        priority: 3,
+        label: "Hospital",
+        summary: "P3: Dock/Ward Scanner, Dispensing & Refill Alerts",
+        node: "PHARM-04",
+        defaultScannerRole: "HOSPITAL_DISPENSING",
+        subline: "Hospital Priority 3 • Dispensing Closure & Refill Alerts",
+        presetNote: "Priority 3 (Hospital): Focused on dispensing status, expiry, and refill/clone alerts.",
+        lookupTag: "P3 • HOSPITAL",
+        lookupNote: "Shows unit status, expiry, and latest clinical custody checkpoints.",
+        incidentNote: "Shows cloning and post-dispensing refill incidents for pharmacy quarantine.",
+        showBatch: false,
+        allSteps: false,
+        maxSteps: 2,
+        showActor: true,
+        showTime: true,
+        canQuarantine: true,
+        canIssueQr: false,
+        incidents: ["INC-01", "INC-02"]
+      },
+      shop_retail: {
+        password: "shop123",
+        role: "MEDICAL_SHOP",
+        priority: 4,
+        label: "Small Medical Shop",
+        summary: "P4: Essential Retail Pack Verification & Escalation",
+        node: "SHOP-01",
+        defaultScannerRole: "HOSPITAL_DISPENSING",
+        subline: "Small Medical Shop Priority 4 • Essential Retail Verification",
+        presetNote: "Priority 4 (Small Medical Shop): Essential pack authenticity & expiry check only.",
+        lookupTag: "P4 • RETAIL ONLY",
+        lookupNote: "Shows only essential medicine name, expiry, status, and latest single checkpoint.",
+        incidentNote: "Read-only retail alert notice: escalate flagged packs to Distributor/Hospital.",
+        showBatch: false,
+        allSteps: false,
+        maxSteps: 1,
+        showActor: false,
+        showTime: false,
+        canQuarantine: false,
+        canIssueQr: false,
+        incidents: ["INC-03"]
+      }
+    };
+
+    const ROLES = {
+      MANUFACTURER: {
+        label: "Manufacturer Origin Check",
+        sub: "Authorized Plant Verification",
+        actor_role: "MANUFACTURER",
+        node: "MFR-01",
+        from_node: "MFR-01",
+        to_node: "MFR-01",
+        event_type: "VERIFY_ORIGIN",
+        location: "MFR_PLANT_01"
+      },
+      DISTRIBUTOR: {
+        label: "Primary Distributor",
+        sub: "Regional Warehouse Hub",
+        actor_role: "PRIMARY_DISTRIBUTOR",
+        node: "DIST-01",
+        from_node: "MFR-01",
+        to_node: "DIST-01",
+        event_type: "RECEIVE",
+        location: "BENGALURU_REGIONAL_HUB"
+      },
+      HOSPITAL_RECEIVING: {
+        label: "Hospital Receiving",
+        sub: "Central Hospital Dock",
+        actor_role: "HOSPITAL_RECEIVING",
+        node: "HOSP-01",
+        from_node: "DIST-01",
+        to_node: "HOSP-01",
+        event_type: "RECEIVE",
+        location: "MYSURU_CENTRAL_HOSPITAL"
+      },
+      HOSPITAL_DISPENSING: {
+        label: "Hospital Dispensing",
+        sub: "Received by Hospital & Dispensed (Final Close)",
+        actor_role: "HOSPITAL_DISPENSING",
+        node: "PHARM-04",
+        from_node: "HOSP-01",
+        to_node: "PHARM-04",
+        event_type: "DISPENSE",
+        location: "MYSURU_CENTRAL_HOSPITAL"
+      }
+    };
+
+    const initialUnits = {
+      "MS-101": {
+        unit_id: "MS-101",
+        medicine: "Amoxicillin 500mg",
+        batch_no: "MED-2026-A1",
+        expiry: "2028-04-30",
+        current_state: "Dispensed (Lifecycle Closed)",
+        custody_history: [
+          { stage: "Manufactured", actor: "Apex Pharma Plant (MFR-01)", time: "2026-12-01 09:00" },
+          { stage: "At-Distributor", actor: "Karnataka MedDist Hub (DIST-01)", time: "2026-12-01 11:20" },
+          { stage: "At-Hospital", actor: "City General Pharmacy (HOSP-01)", time: "2026-12-01 13:15" },
+          { stage: "Dispensed", actor: "Ward 4 Counter (PHARM-04)", time: "2026-12-01 15:45" }
+        ]
+      },
+      "MS-102": {
+        unit_id: "MS-102",
+        medicine: "Insulin Glargine 100IU",
+        batch_no: "MED-2026-B4",
+        expiry: "2027-09-15",
+        current_state: "Flagged (Suspect Clone)",
+        custody_history: [
+          { stage: "Manufactured", actor: "Apex Pharma Plant (MFR-01)", time: "2026-12-01 09:05" },
+          { stage: "At-Distributor", actor: "Karnataka MedDist Hub (DIST-01)", time: "2026-12-01 11:25" },
+          { stage: "Flagged (QR-Code Cloning)", actor: "Copy-Pattern + Velocity Alert", time: "2026-12-01 14:10" }
+        ]
+      },
+      "MS-103": {
+        unit_id: "MS-103",
+        medicine: "Azithromycin 250mg",
+        batch_no: "MED-2026-C2",
+        expiry: "2028-01-20",
+        current_state: "Flagged (Diversion)",
+        custody_history: [
+          { stage: "Manufactured", actor: "Apex Pharma Plant (MFR-01)", time: "2026-12-01 09:30" },
+          { stage: "Skipped Distributor Handoff", actor: "Out-of-Sequence Attempt", time: "2026-12-01 14:50" }
+        ]
+      },
+      "MS-109": {
+        unit_id: "MS-109",
+        medicine: "Unverified Label Unit",
+        batch_no: "UNKNOWN",
+        expiry: "N/A",
+        current_state: "Rejected (Fake Identity)",
+        custody_history: [
+          { stage: "Label Scanned", actor: "Receiving Checkpoint", time: "2026-12-01 16:02" },
+          { stage: "Signature Check Failed", actor: "Manufacturer Key Mismatch", time: "2026-12-01 16:02" }
+        ]
+      }
+    };
+
+    const initialIncidents = [
+      {
+        id: "INC-01",
+        unit_id: "MS-102",
+        attack_type: "QR-Code Cloning",
+        summary: "Experimental CDP sharpness check flagged possible reprint + velocity anomaly.",
+        timestamp: "2026-12-01 14:10",
+        status: "OPEN"
+      },
+      {
+        id: "INC-02",
+        unit_id: "MS-101",
+        attack_type: "Refilled Genuine Container",
+        summary: "Re-scan / re-dispense attempt after terminal Dispensed closure.",
+        timestamp: "2026-12-01 15:55",
+        status: "OPEN"
+      },
+      {
+        id: "INC-03",
+        unit_id: "MS-109",
+        attack_type: "Fake Identity",
+        summary: "Digital signature verification failed against manufacturer public key.",
+        timestamp: "2026-12-01 16:02",
+        status: "OPEN"
+      }
+    ];
+
+    let activeUser = CREDENTIAL_USERS.mfr_admin;
+    let selectedPresetKey = "mfr_admin";
+    let activeMainTab = "scanner";
+    let currentRole = "MANUFACTURER";
+    let simulatedOffline = false;
+    let sequenceNo = Number(localStorage.getItem("medsecure_seq_no") || "0");
+    let offlineQueue = JSON.parse(localStorage.getItem("medsecure_queue") || "[]");
+    let cdpPhotoBase64 = null;
+    let cdpFileTemplateId = null;
+    let cdpStream = null;
+    let stageMap = { "RX-0001": 1 };
+    let custodyStageMap = JSON.parse(localStorage.getItem("medsecure_custody_stage_map") || "{}");
+    let dispensedMap = JSON.parse(localStorage.getItem("medsecure_dispensed_map") || "{}");
+    let html5Qr = null;
+    let isHandlingScan = false;
+    let mockUnits = JSON.parse(JSON.stringify(initialUnits));
+    let mockIncidents = JSON.parse(JSON.stringify(initialIncidents));
+
+    function saveDispensedState() {
+      localStorage.setItem("medsecure_dispensed_map", JSON.stringify(dispensedMap));
+    }
+
+    function saveCustodyStageMap() {
+      localStorage.setItem("medsecure_custody_stage_map", JSON.stringify(custodyStageMap));
+    }
+
+    function buildMissingDistributorResult(unitId, batch, expiry, liveCdpScore = null) {
+      const currentStage = custodyStageMap[unitId] ?? stageMap[unitId] ?? 1;
+      const destLabel = activeUser?.label || "Hospital / Pharmacy Shop";
+      return {
+        status: "BLOCKED",
+        title: "Missing Distributor Scan — Supply-Chain Bypass Alert",
+        reason: `Unit ${unitId} has no recorded Distributor (DIST-01) scan between Manufacturer and ${destLabel}. Flagged as fake/counterfeit medicine directly introduced into the hospital or pharmacy without supply-chain custody.`,
+        unit_id: unitId,
+        batch,
+        expiry,
+        attack_type: "Direct Hospital/Pharmacy Entry (No Distributor Scan)",
+        ...(liveCdpScore ? { cdp_score: liveCdpScore } : {}),
+        timeline: [
+          { stage: "Manufactured (MFR-01)", actor: "Authorized Plant", timestamp: "Verified", completed: true },
+          { stage: "Distributor (DIST-01)", actor: "Regional Warehouse Hub", timestamp: "MISSING SCAN", completed: false },
+          {
+            stage: `${destLabel} (${activeUser?.node || "HOSP/SHOP"})`,
+            actor: "Direct Entry Blocked",
+            timestamp: "Flagged",
+            completed: false
+          },
+          { stage: "Hospital Dispensing (PHARM-04)", actor: "Ward Pharmacy Counter", timestamp: "Blocked", completed: false }
+        ],
+        event_meta: `Recorded Custody Stage: ${currentStage} (Requires Stage 2: Distributor Scan First)`
+      };
+    }
+
+    // ============================================================
+    // LOGIN & ROLE ROUTING
+    // ============================================================
+    function renderRolePresets() {
+      const grid = document.getElementById("roleSelectGrid");
+      grid.innerHTML = "";
+      Object.entries(CREDENTIAL_USERS).forEach(([userKey, user]) => {
+        const active = selectedPresetKey === userKey;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `p-3 rounded-2xl border text-left transition cursor-pointer ${
+          active
+            ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-transparent shadow-md"
+            : "bg-slate-50 hover:bg-emerald-50/70 text-slate-800 border-slate-200"
+        }`;
+        btn.innerHTML = `
+          <div class="font-extrabold">${user.label}</div>
+          <div class="text-[11px] mt-0.5 ${active ? "text-emerald-100" : "text-slate-500"}">${user.summary}</div>
+        `;
+        btn.onclick = () => {
+          selectedPresetKey = userKey;
+          document.getElementById("loginIdInput").value = userKey;
+          document.getElementById("loginPassInput").value = "";
+          document.getElementById("loginMsg").classList.add("hidden-view");
+          renderRolePresets();
+        };
+        grid.appendChild(btn);
+      });
+    }
+
+    function showLoginError(text) {
+      const msg = document.getElementById("loginMsg");
+      msg.textContent = text;
+      msg.classList.remove("hidden-view");
+    }
+
+    function handleLogin(event) {
+      if (event) event.preventDefault();
+      const enteredId = document.getElementById("loginIdInput").value.trim().toLowerCase();
+      const enteredPass = document.getElementById("loginPassInput").value.trim();
+
+      if (!enteredId || !enteredPass) {
+        showLoginError("Login ID and Password are both required.");
+        return;
+      }
+
+      const matchedUser = CREDENTIAL_USERS[enteredId];
+      if (!matchedUser || matchedUser.password !== enteredPass) {
+        showLoginError("Invalid Login ID or Password. Access denied.");
+        return;
+      }
+
+      activeUser = matchedUser;
+      selectedPresetKey = enteredId;
+      document.getElementById("loginMsg").classList.add("hidden-view");
+
+      // Apply role branding
+      document.getElementById("activeRoleBadge").textContent = `${activeUser.label.toUpperCase()} • ${activeUser.node}`;
+      document.getElementById("roleSubline").textContent = activeUser.subline;
+      document.getElementById("presetRoleNote").textContent = activeUser.presetNote;
+      document.getElementById("lookupBadgeTag").textContent = activeUser.lookupTag;
+      document.getElementById("lookupRoleNote").textContent = activeUser.lookupNote;
+      document.getElementById("incidentRoleNote").textContent = activeUser.incidentNote;
+      document.getElementById("consoleNodeTag").textContent = `NODE: ${activeUser.node} (P${activeUser.priority})`;
+
+      // Show/hide Manufacturer QR Studio tab
+      document.getElementById("navTabManufacturer").classList.toggle("hidden-view", !activeUser.canIssueQr);
+
+      // Apply retail KPI restrictions
+      const isShop = activeUser.role === "MEDICAL_SHOP";
+      document.getElementById("kpiVerifiedBox").classList.toggle("hidden-view", isShop);
+      document.getElementById("kpiOfflineBox").classList.toggle("hidden-view", isShop);
+      document.getElementById("kpiStrip").className = isShop
+        ? "grid grid-cols-1 gap-4"
+        : "grid grid-cols-1 sm:grid-cols-3 gap-4";
+
+      // Set default scanner checkpoint for the logged-in role
+      currentRole = activeUser.defaultScannerRole || "MANUFACTURER";
+      const roleInfo = ROLES[currentRole];
+      const nodeChipEl = document.getElementById("nodeChip");
+      const routeLegEl = document.getElementById("routeLeg");
+      if (nodeChipEl) nodeChipEl.textContent = roleInfo.node;
+      if (routeLegEl) routeLegEl.textContent = `${roleInfo.from_node} → ${roleInfo.to_node}`;
+      renderRoles();
+
+      document.getElementById("loginGateway").classList.add("hidden-view");
+      document.getElementById("appShell").classList.remove("hidden-view");
+
+      // Default search input based on mode
+      document.getElementById("unitSearchInput").value = API_BASE_URL ? "MED-001" : "MS-101";
+
+      updateModeBadge();
+      updateNetworkUI();
+      switchMainTab("scanner");
+      refreshConsole();
+    }
+
+    function logoutToLogin() {
+      stopCamera();
+      closeCdpCamera();
+      document.getElementById("appShell").classList.add("hidden-view");
+      document.getElementById("loginGateway").classList.remove("hidden-view");
+      document.getElementById("loginIdInput").value = "";
+      document.getElementById("loginPassInput").value = "";
+      document.getElementById("loginMsg").classList.add("hidden-view");
+      renderRolePresets();
+    }
+
+    function switchMainTab(tab) {
+      if (tab === "manufacturer" && !activeUser.canIssueQr) tab = "scanner";
+      if (tab !== "scanner") {
+        stopCamera();
+        closeCdpCamera();
+      }
+      activeMainTab = tab;
+
+      document.getElementById("viewScanner").classList.toggle("hidden-view", tab !== "scanner");
+      document.getElementById("viewConsole").classList.toggle("hidden-view", tab !== "console");
+      document.getElementById("viewManufacturer").classList.toggle("hidden-view", tab !== "manufacturer");
+
+      document.getElementById("navTabScanner").classList.toggle("active", tab === "scanner");
+      document.getElementById("navTabConsole").classList.toggle("active", tab === "console");
+      document.getElementById("navTabManufacturer").classList.toggle("active", tab === "manufacturer");
+
+      if (tab === "console") {
+        refreshConsole();
+      }
+    }
+
+    // ============================================================
+    // SHARED CONFIG & NETWORK CONTROLS
+    // ============================================================
+    function toggleConfigDrawer() {
+      const el = document.getElementById("configDrawer");
+      el.classList.toggle("hidden");
+      document.getElementById("cfgApiUrl").value = API_BASE_URL;
+      document.getElementById("cfgCdpUrl").value = MEMBER2_CDP_URL;
+      document.getElementById("cfgMfrKey").value = MFR_API_KEY;
+      document.getElementById("cfgPubKey").value = MANUFACTURER_PUBLIC_KEY_B64;
+      document.getElementById("cfgDeviceId").value = DEVICE_ID;
+      document.getElementById("cfgSyncKey").value = SYNC_ARRAY_KEY;
+    }
+
+    function saveConfig() {
+      API_BASE_URL = document.getElementById("cfgApiUrl").value.trim().replace(/\/+$/, "");
+      MEMBER2_CDP_URL = (document.getElementById("cfgCdpUrl").value.trim() || "http://127.0.0.1:8002").replace(/\/+$/, "");
+      MFR_API_KEY = document.getElementById("cfgMfrKey").value.trim();
+      MANUFACTURER_PUBLIC_KEY_B64 = document.getElementById("cfgPubKey").value.trim();
+      DEVICE_ID = document.getElementById("cfgDeviceId").value.trim() || "PHONE-01";
+      SYNC_ARRAY_KEY = document.getElementById("cfgSyncKey").value;
+
+      localStorage.setItem("medsecure_api_url", API_BASE_URL);
+      localStorage.setItem("medsecure_cdp_url", MEMBER2_CDP_URL);
+      localStorage.setItem("medsecure_mfr_key", MFR_API_KEY);
+      localStorage.setItem("medsecure_pub_key", MANUFACTURER_PUBLIC_KEY_B64);
+      localStorage.setItem("medsecure_device_id", DEVICE_ID);
+      localStorage.setItem("medsecure_sync_key", SYNC_ARRAY_KEY);
+
+      document.getElementById("deviceChip").textContent = DEVICE_ID;
+      if (API_BASE_URL && document.getElementById("unitSearchInput").value === "MS-101") {
+        document.getElementById("unitSearchInput").value = "MED-001";
+      }
+      updateModeBadge();
+      toggleConfigDrawer();
+      refreshConsole();
+    }
+
+    function switchToMockMode() {
+      API_BASE_URL = "";
+      localStorage.removeItem("medsecure_api_url");
+      document.getElementById("cfgApiUrl").value = "";
+      document.getElementById("unitSearchInput").value = "MS-101";
+      updateModeBadge();
+      toggleConfigDrawer();
+      refreshConsole();
+    }
+
+    function updateModeBadge(labelOverride = "") {
+      const badge = document.getElementById("modeBadge");
+      if (labelOverride) {
+        badge.textContent = labelOverride;
+        badge.className = "text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200";
+        return;
+      }
+      if (API_BASE_URL) {
+        badge.textContent = "Live Backend Connected";
+        badge.className = "text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-50 text-cyan-800 border border-cyan-200";
+      } else {
+        badge.textContent = "Standalone + Live CDP";
+        badge.className = "text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200";
+      }
+    }
+
+    function toggleQueueDrawer() {
+      const el = document.getElementById("queueDrawer");
+      el.classList.toggle("hidden");
+      renderQueuePreview();
+    }
+
+    function renderQueuePreview() {
+      document.getElementById("queueJsonPreview").textContent = JSON.stringify(
+        { [SYNC_ARRAY_KEY]: offlineQueue },
+        null,
+        2
+      );
+    }
+
+    function clearOfflineQueue() {
+      offlineQueue = [];
+      localStorage.removeItem("medsecure_queue");
+      updateNetworkUI();
+      document.getElementById("queueDrawer").classList.add("hidden");
+    }
+
+    function getEffectiveOnline() {
+      return navigator.onLine && !simulatedOffline;
+    }
+
+    function toggleSimulatedNetwork() {
+      simulatedOffline = !simulatedOffline;
+      updateNetworkUI();
+    }
+
+    function nextSequenceNo() {
+      sequenceNo += 1;
+      localStorage.setItem("medsecure_seq_no", String(sequenceNo));
+      document.getElementById("seqChip").textContent = `#${sequenceNo + 1}`;
+      return sequenceNo;
+    }
+
+    function isoWithLocalOffset(date = new Date()) {
+      const offMin = -date.getTimezoneOffset();
+      const sign = offMin >= 0 ? "+" : "-";
+      const absMin = Math.abs(offMin);
+      const hh = String(Math.floor(absMin / 60)).padStart(2, "0");
+      const mm = String(absMin % 60).padStart(2, "0");
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}${sign}${hh}:${mm}`;
+    }
+
+    function updateNetworkUI() {
+      const online = getEffectiveOnline();
+      const badge = document.getElementById("netBadge");
+      const dot = document.getElementById("netDot");
+      const label = document.getElementById("netLabel");
+      const qBtn = document.getElementById("queueBtn");
+      const qCount = document.getElementById("queueCount");
+
+      qCount.textContent = offlineQueue.length;
+      qBtn.classList.toggle("hidden", offlineQueue.length === 0);
+      if (offlineQueue.length === 0) {
+        document.getElementById("queueDrawer").classList.add("hidden");
+      } else {
+        renderQueuePreview();
+      }
+
+      if (online) {
+        badge.className = "text-xs px-3 py-1.5 rounded-full font-bold flex items-center gap-1.5 border bg-emerald-50 border-emerald-200 text-emerald-700 cursor-pointer transition";
+        dot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
+        label.textContent = "Online";
+        if (offlineQueue.length > 0) syncQueue(false);
+      } else {
+        badge.className = "text-xs px-3 py-1.5 rounded-full font-bold flex items-center gap-1.5 border bg-amber-50 border-amber-300 text-amber-800 cursor-pointer transition";
+        dot.className = "w-2 h-2 rounded-full bg-amber-500";
+        label.textContent = "Offline Mode";
+      }
+    }
+
+    async function syncQueue(manual = false) {
+      if (offlineQueue.length === 0) return;
+      if (!getEffectiveOnline() && !manual) return;
+
+      if (API_BASE_URL) {
+        try {
+          await fetch(`${API_BASE_URL}/sync-offline`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ [SYNC_ARRAY_KEY]: offlineQueue })
+          });
+        } catch (e) {
+          console.error("Sync failed:", e);
+          return;
+        }
+      }
+      offlineQueue = [];
+      localStorage.removeItem("medsecure_queue");
+      updateNetworkUI();
+    }
+
+    // ============================================================
+    // SCANNER & LIVE CDP MODULE (MEMBER 3 + MEMBER 2)
+    // ============================================================
+    function switchScannerTab(tab) {
+      const camPanel = document.getElementById("cameraTabPanel");
+      const manPanel = document.getElementById("manualTabPanel");
+      const camBtn = document.getElementById("tabCamBtn");
+      const manBtn = document.getElementById("tabJsonBtn");
+
+      if (tab === "camera") {
+        camPanel.classList.remove("hidden");
+        manPanel.classList.add("hidden");
+        camBtn.className = "px-2.5 py-1 rounded-lg bg-white text-teal-700 shadow-sm transition cursor-pointer";
+        manBtn.className = "px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer";
+      } else {
+        stopCamera();
+        closeCdpCamera();
+        camPanel.classList.add("hidden");
+        manPanel.classList.remove("hidden");
+        manBtn.className = "px-2.5 py-1 rounded-lg bg-white text-teal-700 shadow-sm transition cursor-pointer";
+        camBtn.className = "px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer";
+      }
+    }
+
+    function renderRoles() {
+      const box = document.getElementById("roleButtons");
+      if (!box) return;
+      box.innerHTML = "";
+      Object.entries(ROLES).forEach(([key, info]) => {
+        const active = currentRole === key;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `p-3.5 rounded-2xl border text-left transition flex items-center justify-between cursor-pointer ${
+          active
+            ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-transparent shadow-md"
+            : "bg-slate-50/80 hover:bg-emerald-50/70 text-slate-800 border-slate-200/80"
+        }`;
+        btn.innerHTML = `
+          <div>
+            <div class="text-xs font-extrabold">${info.label}</div>
+            <div class="text-[11px] ${active ? "text-emerald-100" : "text-slate-500"}">${info.sub}</div>
+          </div>
+          <span class="font-mono text-[10px] font-bold px-2.5 py-1 rounded-lg ${active ? "bg-white/20 text-white" : "bg-white text-slate-600 border border-slate-200"}">
+            ${info.node}
+          </span>
+        `;
+        btn.onclick = () => {
+          currentRole = key;
+          const nodeChipEl = document.getElementById("nodeChip");
+          const routeLegEl = document.getElementById("routeLeg");
+          if (nodeChipEl) nodeChipEl.textContent = info.node;
+          if (routeLegEl) routeLegEl.textContent = `${info.from_node} → ${info.to_node}`;
+          renderRoles();
+        };
+        box.appendChild(btn);
+      });
+    }
+
+    async function openCdpCamera() {
+      await stopCamera();
+      const wrap = document.getElementById("cdpCamWrap");
+      const video = document.getElementById("cdpVideo");
+      try {
+        cdpStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        video.srcObject = cdpStream;
+        wrap.classList.remove("hidden");
+      } catch {
+        alert("Camera busy or blocked. Use '+ Attach CDP Patch Photo' as fallback.");
+      }
+    }
+
+    function snapCdpCamera() {
+      const video = document.getElementById("cdpVideo");
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      cdpPhotoBase64 = canvas.toDataURL("image/png");
+      cdpFileTemplateId = DEFAULT_CDP_TEMPLATE_ID;
+
+      const status = document.getElementById("cdpCamStatus");
+      status.textContent = "✓ CDP patch captured from camera — now scan the QR code.";
+      status.classList.remove("hidden");
+
+      document.getElementById("cdpBtnText").textContent = "CDP Ready: Camera Capture ✓";
+      document.getElementById("clearCdpBtn").classList.remove("hidden");
+      closeCdpCamera();
+    }
+
+    function closeCdpCamera() {
+      if (cdpStream) {
+        cdpStream.getTracks().forEach((t) => t.stop());
+        cdpStream = null;
+      }
+      const wrap = document.getElementById("cdpCamWrap");
+      if (wrap) wrap.classList.add("hidden");
+    }
+
+    function handleCdpUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const baseName = file.name.replace(/\.[^/.]+$/, "");
+      cdpFileTemplateId = /^TPL-/i.test(baseName) ? baseName : DEFAULT_CDP_TEMPLATE_ID;
+      const reader = new FileReader();
+      reader.onload = () => {
+        cdpPhotoBase64 = reader.result;
+        document.getElementById("cdpBtnText").textContent = `CDP Ready: ${file.name} ✓`;
+        document.getElementById("clearCdpBtn").classList.remove("hidden");
+        const status = document.getElementById("cdpCamStatus");
+        status.textContent = `✓ CDP patch attached (${file.name}) — now scan the QR code.`;
+        status.classList.remove("hidden");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearCdpPhoto() {
+      closeCdpCamera();
+      cdpPhotoBase64 = null;
+      cdpFileTemplateId = null;
+      const inp = document.getElementById("cdpFileInput");
+      if (inp) inp.value = "";
+      document.getElementById("cdpBtnText").textContent = "+ Attach CDP Patch Photo";
+      document.getElementById("clearCdpBtn").classList.add("hidden");
+      document.getElementById("cdpCamStatus").classList.add("hidden");
+    }
+
+    function verifySigLocally(p) {
+      if (p.sig === "VALID_DEMO_SIG") return true;
+      if (p.sig === "FAKE_DEMO_SIG") return false;
+      try {
+        const msg = nacl.util.decodeUTF8(`${p.unit_id}|${p.batch}|${p.expiry}`);
+        const sig = nacl.util.decodeBase64(p.sig);
+        const pub = nacl.util.decodeBase64(MANUFACTURER_PUBLIC_KEY_B64);
+        return nacl.sign.detached.verify(msg, sig, pub);
+      } catch {
+        return false;
+      }
+    }
+
+    function renderResult(r) {
+      document.getElementById("emptyResultState").classList.add("hidden");
+      const card = document.getElementById("resultCard");
+      card.classList.remove("hidden");
+
+      const styles = {
+        VERIFIED: {
+          border: "border-emerald-400",
+          banner: "bg-gradient-to-r from-emerald-500 to-teal-600 text-white",
+          pill: "text-emerald-700 bg-emerald-50 border-emerald-200"
+        },
+        BLOCKED: {
+          border: "border-rose-400",
+          banner: "bg-gradient-to-r from-rose-600 to-red-600 text-white",
+          pill: "text-rose-700 bg-rose-50 border-rose-200"
+        },
+        SUSPICIOUS: {
+          border: "border-rose-400",
+          banner: "bg-gradient-to-r from-rose-600 to-red-600 text-white",
+          pill: "text-rose-700 bg-rose-50 border-rose-200"
+        },
+        RECALLED: {
+          border: "border-rose-400",
+          banner: "bg-gradient-to-r from-rose-600 to-red-600 text-white",
+          pill: "text-rose-700 bg-rose-50 border-rose-200"
+        },
+        CUSTODY_MISMATCH: {
+          border: "border-rose-400",
+          banner: "bg-gradient-to-r from-rose-600 to-red-600 text-white",
+          pill: "text-rose-700 bg-rose-50 border-rose-200"
+        },
+        PENDING_CUSTODY: {
+          border: "border-amber-400",
+          banner: "bg-gradient-to-r from-amber-500 to-orange-500 text-white",
+          pill: "text-amber-800 bg-amber-50 border-amber-200"
+        },
+        OFFLINE_VERIFIED: {
+          border: "border-amber-400",
+          banner: "bg-gradient-to-r from-amber-500 to-orange-500 text-white",
+          pill: "text-amber-800 bg-amber-50 border-amber-200"
+        },
+        RETRY_CDP: {
+          border: "border-amber-400",
+          banner: "bg-gradient-to-r from-amber-500 to-orange-500 text-white",
+          pill: "text-amber-800 bg-amber-50 border-amber-200"
+        }
+      };
+
+      const st = styles[r.status] || {
+        border: "border-slate-200",
+        banner: "bg-slate-800 text-white",
+        pill: "text-slate-700 bg-slate-100 border-slate-200"
+      };
+
+      const timelineHtml = (r.timeline || []).map(step => `
+        <div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 last:border-0">
+          <div>
+            <div class="font-bold text-slate-800">${step.stage}</div>
+            <div class="text-[11px] text-slate-500">${step.actor}</div>
+          </div>
+          <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${step.completed ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-400"}">
+            ${step.timestamp}
+          </span>
+        </div>
+      `).join("");
+
+      card.className = `animate-enter panel-card p-6 rounded-3xl border-2 flex-1 flex flex-col justify-between space-y-4 ${st.border}`;
+      card.innerHTML = `
+        <div class="space-y-4">
+          <div class="p-4 rounded-2xl shadow-sm ${st.banner}">
+            <h3 class="font-extrabold text-base">${r.title}</h3>
+            <p class="text-xs mt-1 opacity-95 leading-relaxed">${r.reason}</p>
+          </div>
+
+          <div class="bg-slate-50/90 rounded-2xl p-3.5 border border-slate-200/70 grid grid-cols-2 gap-2.5 text-xs">
+            <div>
+              <span class="text-[10px] uppercase font-bold text-slate-400 block">Unit Serial</span>
+              <span class="font-mono font-bold text-slate-900">${r.unit_id || "UNKNOWN"}</span>
+            </div>
+            <div>
+              <span class="text-[10px] uppercase font-bold text-slate-400 block">Batch • Expiry</span>
+              <span class="font-bold text-slate-900">${r.batch || "N/A"} • ${r.expiry || "N/A"}</span>
+            </div>
+            ${r.event_meta ? `<div class="col-span-2 pt-2 border-t border-slate-200 font-mono text-[11px] text-teal-800">${r.event_meta}</div>` : ""}
+            ${r.cdp_score ? `<div class="col-span-2 pt-2 border-t border-slate-200 flex justify-between items-center"><span class="text-slate-500 font-medium">CDP Micro-Pattern</span><span class="font-extrabold px-2.5 py-0.5 rounded-md border ${st.pill}">${r.cdp_score}</span></div>` : ""}
+            ${r.attack_type ? `<div class="col-span-2 pt-2 border-t border-rose-200 text-rose-600 font-extrabold">Alert Vector: ${r.attack_type}</div>` : ""}
+          </div>
+
+          ${timelineHtml ? `<div><p class="text-[11px] font-extrabold uppercase tracking-wider text-teal-800 mb-2">Custody Chain (Up to Dispensing)</p><div class="bg-white rounded-2xl p-3 border border-slate-100">${timelineHtml}</div></div>` : ""}
+        </div>
+
+        <p class="text-[11px] text-slate-500 bg-slate-50 px-3 py-2 rounded-xl border border-slate-100">
+          Digital verification confirms identity, custody &amp; state. Inspect physical tamper-evident seal before hospital dispensing.
+        </p>
+      `;
+    }
+
+    function buildAlreadyDispensedResult(unitId, batch, expiry, timeline = [], liveCdpScore = null) {
+      return {
+        status: "BLOCKED",
+        title: "Already Used / Dispensed (Refill Alert)",
+        reason: `Unit ${unitId} was already received and dispensed at the hospital (DISPENSED). Re-introducing it at ${ROLES[currentRole]?.label || currentRole} is blocked to prevent counterfeit refill or container reuse.`,
+        unit_id: unitId,
+        batch,
+        expiry,
+        attack_type: "Already Used / Refilled Genuine Container",
+        timeline,
+        ...(liveCdpScore ? { cdp_score: liveCdpScore } : {})
+      };
+    }
+
+    async function verifyRaw(rawText) {
+      let payload;
+      try {
+        payload = JSON.parse(rawText);
+      } catch {
+        renderResult({ status: "BLOCKED", title: "Invalid QR Format", reason: "Scanned code is not valid JSON.", unit_id: "UNKNOWN", batch: "N/A", expiry: "N/A", attack_type: "Malformed QR" });
+        return;
+      }
+
+      const roleInfo = ROLES[currentRole];
+      const seq = nextSequenceNo();
+      const unitId = payload.unit_id || (payload.payload && payload.payload.unit_id) || "UNKNOWN";
+      const batch = payload.batch || payload.batch_no || (payload.payload && payload.payload.batch_no) || "N/A";
+      const expiry = payload.expiry || payload.expiry_date || (payload.payload && payload.payload.expiry) || "N/A";
+
+      const isHospitalOrShop =
+        activeUser.role === "HOSPITAL" ||
+        activeUser.role === "MEDICAL_SHOP" ||
+        currentRole === "HOSPITAL_RECEIVING" ||
+        currentRole === "HOSPITAL_DISPENSING";
+
+      const recordedStage = custodyStageMap[unitId] ?? stageMap[unitId] ?? 1;
+
+      const offlineEvent = {
+        event_id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        unit_id: unitId,
+        event_type: roleInfo.event_type,
+        from_node: roleInfo.from_node,
+        to_node: roleInfo.to_node,
+        actor_role: roleInfo.actor_role,
+        device_id: DEVICE_ID,
+        sequence_no: seq,
+        client_event_time: isoWithLocalOffset(),
+        ...(cdpPhotoBase64 ? { cdp_image_base64: cdpPhotoBase64 } : {})
+      };
+
+      // 1. Offline Mode: supports BOTH standalone QRs and Member 1 backend QRs
+      if (!getEffectiveOnline()) {
+        if (payload.unit_id && payload.sig && !verifySigLocally(payload)) {
+          renderResult({
+            status: "BLOCKED",
+            title: "Fake Identity Blocked (Offline)",
+            reason: "Ed25519 signature verification failed against manufacturer public key.",
+            unit_id: unitId,
+            batch,
+            expiry,
+            attack_type: "Forged Signature"
+          });
+          return;
+        }
+
+        if (unitId === "UNKNOWN") {
+          renderResult({ status: "BLOCKED", title: "Invalid QR Format", reason: "Scanned code has no recognizable unit ID.", unit_id: unitId, batch, expiry, attack_type: "Malformed QR" });
+          return;
+        }
+
+        if (dispensedMap[unitId]) {
+          renderResult(buildAlreadyDispensedResult(unitId, batch, expiry));
+          return;
+        }
+
+        if (isHospitalOrShop && recordedStage < 2) {
+          renderResult(buildMissingDistributorResult(unitId, batch, expiry));
+          return;
+        }
+
+        if (currentRole === "DISTRIBUTOR") {
+          custodyStageMap[unitId] = Math.max(custodyStageMap[unitId] || 1, 2);
+          saveCustodyStageMap();
+        } else if (isHospitalOrShop) {
+          custodyStageMap[unitId] = Math.max(custodyStageMap[unitId] || 2, 3);
+          saveCustodyStageMap();
+        }
+
+        if (currentRole === "HOSPITAL_DISPENSING") {
+          dispensedMap[unitId] = true;
+          saveDispensedState();
+        }
+
+        offlineQueue.push(offlineEvent);
+        localStorage.setItem("medsecure_queue", JSON.stringify(offlineQueue));
+        updateNetworkUI();
+        renderResult({
+          status: "OFFLINE_VERIFIED",
+          title: currentRole === "HOSPITAL_DISPENSING"
+            ? "Offline: Received by Hospital & Dispensed (Queued)"
+            : "Pending Verification (Offline Queued)",
+          reason: currentRole === "HOSPITAL_DISPENSING"
+            ? "Marked DISPENSED locally at Hospital and queued for sync. Further scans are now blocked."
+            : "Saved locally with sequence number for authoritative sync when online.",
+          unit_id: unitId,
+          batch,
+          expiry,
+          event_meta: `${offlineEvent.event_id} • seq #${offlineEvent.sequence_no} • ${offlineEvent.device_id}`,
+          timeline: [{ stage: `${offlineEvent.event_type} (${offlineEvent.from_node} → ${offlineEvent.to_node})`, actor: roleInfo.label, timestamp: "Queued Offline", completed: true }]
+        });
+        return;
+      }
+
+      // 2. Live Member 2 OpenCV CDP Check (runs whenever a CDP patch photo is captured or attached)
+      let liveCdpScore = null;
+      if (cdpPhotoBase64) {
+        try {
+          const cdpRes = await fetch(`${MEMBER2_CDP_URL}/cdp/evaluate-base64`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              image_base64: cdpPhotoBase64,
+              template_id: payload.template_id || cdpFileTemplateId || DEFAULT_CDP_TEMPLATE_ID
+            })
+          });
+
+          if (!cdpRes.ok) {
+            renderResult({
+              status: "RETRY_CDP",
+              title: "CDP Service Error — Retry",
+              reason: `OpenCV CDP backend returned HTTP ${cdpRes.status}. Cannot verify CDP image.`,
+              unit_id: unitId,
+              batch,
+              expiry,
+              cdp_score: `HTTP ${cdpRes.status}`
+            });
+            return;
+          }
+
+          const cdpData = await cdpRes.json();
+          const pct = Math.round((cdpData.similarity_score || 0) * 100);
+
+          if (cdpData.cdp_status === "SUSPECT_COPY") {
+            fetch(`${MEMBER2_CDP_URL}/anomaly/evaluate`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                event_kind: "SCAN_ONLY",
+                unit_id: unitId,
+                actor_role: roleInfo.actor_role,
+                location: roleInfo.location,
+                device_id: DEVICE_ID,
+                device_seq: seq,
+                cdp_status: "SUSPECT_COPY"
+              })
+            }).catch(() => {});
+
+            renderResult({
+              status: "BLOCKED",
+              title: "Cloned QR / Copy-Pattern Alert",
+              reason: cdpData.reason,
+              unit_id: unitId,
+              batch,
+              expiry,
+              attack_type: "QR-Code Cloning (Live OpenCV)",
+              cdp_score: `${pct}% (${cdpData.cdp_status})`
+            });
+            return;
+          }
+
+          if (cdpData.cdp_status === "LOW_IMAGE_QUALITY_RETRY") {
+            renderResult({
+              status: "RETRY_CDP",
+              title: "Low Image Quality — Please Rescan",
+              reason: cdpData.reason,
+              unit_id: unitId,
+              batch,
+              expiry,
+              cdp_score: `${pct}% (${cdpData.cdp_status})`
+            });
+            return;
+          }
+
+          if (cdpData.cdp_status === "UNKNOWN_TEMPLATE") {
+            renderResult({
+              status: "BLOCKED",
+              title: "Unregistered CDP Template",
+              reason: cdpData.reason,
+              unit_id: unitId,
+              batch,
+              expiry,
+              attack_type: "Unknown CDP Template",
+              cdp_score: "0% (UNKNOWN_TEMPLATE)"
+            });
+            return;
+          }
+
+          if (cdpData.cdp_status !== "PASS") {
+            renderResult({
+              status: "RETRY_CDP",
+              title: "Unexpected CDP Response — Retry",
+              reason: cdpData.reason || "Unrecognized status returned by CDP analyzer.",
+              unit_id: unitId,
+              batch,
+              expiry,
+              cdp_score: `${pct}% (${cdpData.cdp_status || "UNKNOWN"})`
+            });
+            return;
+          }
+
+          liveCdpScore = `${pct}% (Live OpenCV PASS)`;
+        } catch (err) {
+          console.error("CDP backend unreachable:", err);
+          renderResult({
+            status: "RETRY_CDP",
+            title: "CDP Backend Offline",
+            reason: `Could not reach OpenCV CDP service at ${MEMBER2_CDP_URL}. Start Uvicorn and retry.`,
+            unit_id: unitId,
+            batch,
+            expiry,
+            cdp_score: "Service Unreachable"
+          });
+          return;
+        }
+      }
+
+      // 3. Live Backend Mode: Member 1 FastAPI verifies Ed25519 signature, recall & custody
+      if (API_BASE_URL) {
+        try {
+          let res = await fetch(`${API_BASE_URL}/verify`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ qr_payload: payload, event: offlineEvent })
+          });
+          let data = await res.json();
+
+          const resolvedUnitId = data.unit_id || unitId;
+          const resolvedBatch = data.batch || data.batch_no || batch;
+          const resolvedExpiry = data.expiry || data.expiry_date || expiry;
+          const backendStage = custodyStageMap[resolvedUnitId] ?? stageMap[resolvedUnitId] ?? 1;
+
+          // Block immediately on ANY role (Manufacturer, Distributor, Hospital, Shop) if already dispensed
+          if (dispensedMap[resolvedUnitId] || data.current_state === "DISPENSED" || data.status === "DISPENSED") {
+            dispensedMap[resolvedUnitId] = true;
+            saveDispensedState();
+            renderResult(buildAlreadyDispensedResult(resolvedUnitId, resolvedBatch, resolvedExpiry, data.timeline || [], liveCdpScore));
+            return;
+          }
+
+          // Block direct Manufacturer -> Hospital/Pharmacy entry with no Distributor scan
+          if (isHospitalOrShop && backendStage < 2) {
+            renderResult(buildMissingDistributorResult(resolvedUnitId, resolvedBatch, resolvedExpiry, liveCdpScore));
+            return;
+          }
+
+          // Manufacturer scan verifies origin ONLY — never advances custody to Distributor
+          if (currentRole === "MANUFACTURER" && (data.status === "VERIFIED" || data.status === "PENDING_CUSTODY")) {
+            custodyStageMap[resolvedUnitId] = Math.max(custodyStageMap[resolvedUnitId] || 1, 1);
+            saveCustodyStageMap();
+            renderResult({
+              ...data,
+              status: "VERIFIED",
+              title: "Manufacturer Origin Verified (At MFR-01)",
+              reason: "Ed25519 signature valid at Manufacturer plant. Custody remains at MFR-01 until scanned by Distributor.",
+              unit_id: resolvedUnitId,
+              batch: resolvedBatch,
+              expiry: resolvedExpiry,
+              ...(liveCdpScore ? { cdp_score: liveCdpScore } : {})
+            });
+            return;
+          }
+
+          // Distributor or Hospital scan advances custody; Hospital closes lifecycle as DISPENSED
+          if (data.status === "VERIFIED" || data.status === "PENDING_CUSTODY") {
+            const advRes = await fetch(`${API_BASE_URL}/api/custody/advance`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                unit_id: resolvedUnitId,
+                checkpoint: currentRole,
+                actor_id: activeUser.node || DEVICE_ID
+              })
+            }).catch(() => null);
+
+            const advData = advRes ? await advRes.json().catch(() => ({})) : {};
+
+            if (advData.already_dispensed) {
+              dispensedMap[resolvedUnitId] = true;
+              saveDispensedState();
+              renderResult(buildAlreadyDispensedResult(resolvedUnitId, resolvedBatch, resolvedExpiry, data.timeline || [], liveCdpScore));
+              return;
+            }
+
+            if (currentRole === "DISTRIBUTOR") {
+              custodyStageMap[resolvedUnitId] = Math.max(custodyStageMap[resolvedUnitId] || 1, 2);
+              saveCustodyStageMap();
+            } else if (isHospitalOrShop) {
+              custodyStageMap[resolvedUnitId] = Math.max(custodyStageMap[resolvedUnitId] || 2, 3);
+              saveCustodyStageMap();
+            }
+
+            // Re-fetch verified state so the updated custody timeline renders immediately
+            res = await fetch(`${API_BASE_URL}/verify`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ qr_payload: payload, event: offlineEvent })
+            });
+            data = await res.json();
+
+            if (currentRole === "HOSPITAL_DISPENSING") {
+              dispensedMap[resolvedUnitId] = true;
+              saveDispensedState();
+              renderResult({
+                ...data,
+                status: "VERIFIED",
+                title: "Received by Hospital & Dispensed (Lifecycle Closed)",
+                reason: "Hospital receipt verified and unit marked DISPENSED. Re-introducing this package anywhere in the chain will trigger a red alert.",
+                unit_id: resolvedUnitId,
+                batch: resolvedBatch,
+                expiry: resolvedExpiry,
+                ...(liveCdpScore ? { cdp_score: liveCdpScore } : {})
+              });
+              return;
+            }
+          }
+
+          renderResult({
+            ...data,
+            unit_id: resolvedUnitId,
+            batch: resolvedBatch,
+            expiry: resolvedExpiry,
+            ...(liveCdpScore ? { cdp_score: liveCdpScore } : {})
+          });
+        } catch {
+          offlineQueue.push(offlineEvent);
+          localStorage.setItem("medsecure_queue", JSON.stringify(offlineQueue));
+          updateNetworkUI();
+          renderResult({ status: "OFFLINE_VERIFIED", title: "Backend Unreachable — Queued", reason: "Saved locally as Pending Verification and queued for sync.", unit_id: unitId, batch, expiry });
+        }
+        return;
+      }
+
+      // 4. Standalone Demo Fallback (when API_BASE_URL is blank)
+      if (!payload.unit_id || !payload.sig) {
+        renderResult({ status: "BLOCKED", title: "Invalid QR Format", reason: "Scanned code does not match standalone schema.", unit_id: unitId, batch, expiry, attack_type: "Malformed QR" });
+        return;
+      }
+
+      if (!verifySigLocally(payload)) {
+        renderResult({ status: "BLOCKED", title: "Fake Identity Blocked", reason: "Ed25519 signature verification failed against manufacturer public key.", unit_id: unitId, batch, expiry, attack_type: "Forged Signature" });
+        return;
+      }
+
+      if (payload.unit_id === "RX-CLONE-99") {
+        renderResult({ status: "BLOCKED", title: "Cloned QR / Copy-Pattern Alert", reason: "CDP sharpness below threshold (34%) + velocity anomaly flagged.", unit_id: payload.unit_id, batch: payload.batch, expiry: payload.expiry, attack_type: "QR-Code Cloning", cdp_score: "34% (Suspect Reprint)" });
+        return;
+      }
+
+      // If already dispensed at Hospital, ANY subsequent scan (Manufacturer, Distributor, Hospital, Shop) gets a red block
+      if (dispensedMap[payload.unit_id]) {
+        renderResult(
+          buildAlreadyDispensedResult(
+            payload.unit_id,
+            payload.batch,
+            payload.expiry,
+            [
+              { stage: "Manufactured (MFR-01)", actor: "Authorized Plant", timestamp: "Verified", completed: true },
+              { stage: "Distributor (DIST-01)", actor: "Regional Warehouse Hub", timestamp: "Verified", completed: true },
+              { stage: "Hospital Receiving (HOSP-01)", actor: "Central Hospital Dock", timestamp: "Verified", completed: true },
+              { stage: "Hospital Dispensing (PHARM-04)", actor: "Ward Pharmacy Counter", timestamp: "DISPENSED", completed: true }
+            ],
+            liveCdpScore || "94% (Original Print)"
+          )
+        );
+        return;
+      }
+
+      // Enforce Manufacturer -> Distributor before Hospital / Pharmacy Shop
+      if (isHospitalOrShop && recordedStage < 2) {
+        renderResult(buildMissingDistributorResult(payload.unit_id, payload.batch, payload.expiry, liveCdpScore));
+        return;
+      }
+
+      if (payload.unit_id === "RX-DIVERT-55" && currentRole === "HOSPITAL_DISPENSING") {
+        renderResult({ status: "BLOCKED", title: "Supply-Chain Diversion Blocked", reason: "Unit skipped Distributor (DIST-01) & Hospital Receiving (HOSP-01) checkpoints.", unit_id: payload.unit_id, batch: payload.batch, expiry: payload.expiry, attack_type: "Supply-Chain Diversion" });
+        return;
+      }
+
+      let st = stageMap[payload.unit_id] || 1;
+      let resultTitle = "Authentic Unit — Custody Logged";
+      let resultReason = "Ed25519 signature valid, CDP pattern passed, and custody handoff verified.";
+
+      if (currentRole === "MANUFACTURER") {
+        st = Math.max(st, 1);
+        custodyStageMap[payload.unit_id] = Math.max(custodyStageMap[payload.unit_id] || 1, 1);
+        resultTitle = "Manufacturer Origin Verified (At MFR-01)";
+        resultReason = "Ed25519 signature valid at Manufacturer plant. Not shipped to Distributor yet.";
+      } else if (currentRole === "DISTRIBUTOR") {
+        st = Math.max(st, 2);
+        custodyStageMap[payload.unit_id] = Math.max(custodyStageMap[payload.unit_id] || 1, 2);
+        resultTitle = "Received at Primary Distributor (DIST-01)";
+        resultReason = "Ed25519 signature valid and Distributor custody handoff recorded.";
+      } else if (currentRole === "HOSPITAL_RECEIVING") {
+        st = Math.max(st, 3);
+        custodyStageMap[payload.unit_id] = Math.max(custodyStageMap[payload.unit_id] || 2, 3);
+        resultTitle = "Received at Hospital Dock (HOSP-01)";
+        resultReason = "Ed25519 signature valid and Hospital receipt recorded.";
+      } else if (currentRole === "HOSPITAL_DISPENSING") {
+        st = 4;
+        custodyStageMap[payload.unit_id] = Math.max(custodyStageMap[payload.unit_id] || 2, 3);
+        dispensedMap[payload.unit_id] = true;
+        saveDispensedState();
+        resultTitle = "Received by Hospital & Dispensed (Lifecycle Closed)";
+        resultReason = "Unit received by Hospital and marked DISPENSED. Re-introducing this package at Manufacturer, Distributor, or Hospital will now trigger a red alert.";
+      }
+      stageMap[payload.unit_id] = st;
+      saveCustodyStageMap();
+
+      renderResult({
+        status: "VERIFIED",
+        title: resultTitle,
+        reason: resultReason,
+        unit_id: payload.unit_id,
+        batch: payload.batch,
+        expiry: payload.expiry,
+        event_meta: `${offlineEvent.event_id} • seq #${offlineEvent.sequence_no} • ${offlineEvent.device_id}`,
+        cdp_score: liveCdpScore || "96% (Original Print)",
+        timeline: [
+          { stage: "Manufactured (MFR-01)", actor: "Authorized Plant", timestamp: "Verified", completed: true },
+          { stage: "Distributor (DIST-01)", actor: "Regional Warehouse Hub", timestamp: st >= 2 ? "Verified" : "Pending", completed: st >= 2 },
+          { stage: "Hospital Receiving (HOSP-01)", actor: "Central Hospital Dock", timestamp: st >= 3 ? "Verified" : "Pending", completed: st >= 3 },
+          { stage: "Hospital Dispensing (PHARM-04)", actor: "Ward Pharmacy Counter", timestamp: st >= 4 ? "DISPENSED" : "Pending", completed: st >= 4 }
+        ]
+      });
+    }
+
+    function resetDemoState() {
+      stageMap = { "RX-0001": 1 };
+      custodyStageMap = {};
+      dispensedMap = {};
+      localStorage.removeItem("medsecure_custody_stage_map");
+      localStorage.removeItem("medsecure_dispensed_map");
+      clearCdpPhoto();
+      document.getElementById("resultCard").classList.add("hidden");
+      document.getElementById("emptyResultState").classList.remove("hidden");
+    }
+
+    function createQrScannerInstance() {
+      const formats = typeof Html5QrcodeSupportedFormats !== "undefined"
+        ? [Html5QrcodeSupportedFormats.QR_CODE]
+        : undefined;
+
+      return new Html5Qrcode("qr-reader", {
+        ...(formats ? { formatsToSupport: formats } : {}),
+        experimentalFeatures: { useBarCodeDetectorIfSupported: false },
+        verbose: false
+      });
+    }
+
+    async function scanQrFromPhotoFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      document.getElementById("camError").classList.add("hidden");
+      closeCdpCamera();
+      await stopCamera();
+
+      let tempScanner = null;
+      try {
+        tempScanner = createQrScannerInstance();
+        const decodedText = await tempScanner.scanFile(file, false);
+        verifyRaw(decodedText);
+      } catch {
+        const err = document.getElementById("camError");
+        err.textContent = "Could not read a QR from that photo. Try brighter light, 'Paste / Test QR', or a sharper image.";
+        err.classList.remove("hidden");
+      } finally {
+        if (tempScanner) {
+          try { await tempScanner.clear(); } catch {}
+        }
+        event.target.value = "";
+      }
+    }
+
+    async function startCamera() {
+      closeCdpCamera();
+      const errEl = document.getElementById("camError");
+      errEl.classList.add("hidden");
+
+      if (!window.isSecureContext && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+        errEl.textContent = "Webcam requires HTTPS or http://localhost. Deploy on Vercel or run localhost.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      document.getElementById("idleBox").classList.add("hidden");
+      document.getElementById("scanBox").classList.remove("hidden");
+      isHandlingScan = false;
+
+      const scanConfig = { fps: 10, disableFlip: false };
+      const onSuccess = async (decodedText) => {
+        if (isHandlingScan) return;
+        isHandlingScan = true;
+        await stopCamera();
+        verifyRaw(decodedText);
+      };
+
+      try {
+        html5Qr = html5Qr || createQrScannerInstance();
+        try {
+          await html5Qr.start({ facingMode: "environment" }, scanConfig, onSuccess, () => {});
+        } catch {
+          const cameras = await Html5Qrcode.getCameras();
+          if (!cameras || cameras.length === 0) throw new Error("No cameras found");
+          await html5Qr.start(cameras[0].id, scanConfig, onSuccess, () => {});
+        }
+      } catch (err) {
+        console.error("Camera start error:", err);
+        await stopCamera();
+        errEl.textContent = "Camera unavailable or blocked. Use 'Snap / Pick Close-Up Photo', 'Paste / Test QR', or Demo Triggers.";
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    async function stopCamera() {
+      if (html5Qr) {
+        try {
+          if (html5Qr.isScanning) {
+            await html5Qr.stop();
+          }
+          await html5Qr.clear();
+        } catch {}
+        html5Qr = null;
+      }
+      const scanBox = document.getElementById("scanBox");
+      const idleBox = document.getElementById("idleBox");
+      if (scanBox) scanBox.classList.add("hidden");
+      if (idleBox) idleBox.classList.remove("hidden");
+    }
+
+    // ============================================================
+    // OPERATOR & INCIDENT CONSOLE MODULE (MEMBER 4)
+    // ============================================================
+    async function fetchFromBackend(path, options = {}) {
+      const cleanBase = API_BASE_URL.replace(/\/+$/, "");
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+      try {
+        const res = await fetch(`${cleanBase}${path}`, {
+          ...options,
+          signal: controller.signal,
+          headers: {
+            "Content-Type": "application/json",
+            ...(options.headers || {})
+          }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    function setConsoleStatus(text, isError = false) {
+      const el = document.getElementById("consoleBackendMsg");
+      if (!el) return;
+      el.textContent = text;
+      el.className = `block mt-1 font-bold ${isError ? "text-rose-600" : "text-emerald-700"}`;
+    }
+
+    async function renderKPIs() {
+      const roleIncidents = mockIncidents.filter((inc) => activeUser.incidents.includes(inc.id));
+      const fallbackFlagged = activeUser.priority === 1 ? mockIncidents.length : roleIncidents.length;
+
+      if (!API_BASE_URL) {
+        updateModeBadge();
+        setConsoleStatus("Mock Mode active — configure Backend API URL in ⚙ API & Key Setup for live SQLite data.");
+        document.getElementById("kpiVerified").textContent = "142";
+        document.getElementById("kpiFlagged").textContent = fallbackFlagged;
+        document.getElementById("kpiOffline").textContent = "18";
+        return;
+      }
+
+      try {
+        const data = await fetchFromBackend("/api/kpis");
+        updateModeBadge();
+        setConsoleStatus(`Live SQLite connected (${API_BASE_URL})`);
+        document.getElementById("kpiVerified").textContent = data.verified_units ?? 0;
+        document.getElementById("kpiFlagged").textContent = data.flagged_units ?? 0;
+        document.getElementById("kpiOffline").textContent = data.offline_synced ?? 0;
+      } catch (err) {
+        updateModeBadge("OFFLINE FALLBACK");
+        const reason = err.name === "AbortError" ? "timeout" : err.message;
+        setConsoleStatus(`Backend unreachable (${reason}) — displaying local mock KPIs.`, true);
+        document.getElementById("kpiVerified").textContent = "142";
+        document.getElementById("kpiFlagged").textContent = fallbackFlagged;
+        document.getElementById("kpiOffline").textContent = "18";
+      }
+    }
+
+    async function renderUnit(unitId) {
+      const container = document.getElementById("unitResult");
+      const key = unitId.trim().toUpperCase();
+
+      if (!key) {
+        container.innerHTML = `<div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600">Enter or select a Unit ID such as <strong>MED-001</strong> or <strong>MS-101</strong>.</div>`;
+        return;
+      }
+
+      let unit = null;
+      if (!API_BASE_URL) {
+        unit = mockUnits[key];
+      } else {
+        try {
+          unit = await fetchFromBackend(`/api/units/${encodeURIComponent(key)}`);
+        } catch {
+          container.innerHTML = `<div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900">Unit <strong>${key}</strong> was not found on live backend. Try <strong>MED-001</strong>, <strong>MED-002</strong>, or register a new unit in Manufacturer QR Studio.</div>`;
+          return;
+        }
+      }
+
+      if (!unit) {
+        container.innerHTML = `<div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600">No record found for <strong>${key}</strong>. Try <strong>MS-101</strong>, <strong>MS-102</strong>, <strong>MS-103</strong>, or <strong>MS-109</strong>.</div>`;
+        return;
+      }
+
+      const history = unit.custody_history || [];
+      const visibleSteps = activeUser.allSteps ? history : history.slice(-activeUser.maxSteps);
+
+      const stepsHtml = visibleSteps.map((step) => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2 text-xs">
+          <div class="min-w-0">
+            <div class="font-extrabold text-slate-800">${step.stage}</div>
+            ${activeUser.showActor ? `<div class="text-[11px] text-slate-500 truncate">${step.actor}</div>` : ""}
+          </div>
+          ${
+            activeUser.showTime
+              ? `<span class="shrink-0 font-mono text-[10px] font-bold text-teal-700 bg-white px-2.5 py-1 rounded-lg border border-teal-200">${step.time}</span>`
+              : `<span class="shrink-0 font-mono text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">CHECKED</span>`
+          }
+        </div>
+      `).join("");
+
+      const metaDetails = activeUser.showBatch
+        ? `${unit.medicine} • Batch: ${unit.batch_no} • Exp: ${unit.expiry}`
+        : `${unit.medicine} • Exp: ${unit.expiry}`;
+
+      container.innerHTML = `
+        <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <strong class="font-mono text-sm text-slate-900">${unit.unit_id}</strong>
+            <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-white text-emerald-700 border border-emerald-200">${unit.current_state}</span>
+          </div>
+          <div class="text-slate-600 mt-1 font-medium">${metaDetails}</div>
+        </div>
+        <div class="space-y-2">${stepsHtml}</div>
+      `;
+    }
+
+    function selectUnitPreset(unitId) {
+      document.getElementById("unitSearchInput").value = unitId;
+      renderUnit(unitId);
+    }
+
+    async function quarantineIncident(id) {
+      if (!activeUser.canQuarantine) return;
+
+      if (!API_BASE_URL) {
+        mockIncidents = mockIncidents.map((inc) =>
+          inc.id === id ? { ...inc, status: "QUARANTINED" } : inc
+        );
+        renderIncidents();
+        renderKPIs();
+        return;
+      }
+
+      try {
+        await fetchFromBackend(`/api/incidents/${encodeURIComponent(id)}/quarantine`, {
+          method: "POST"
+        });
+        setConsoleStatus(`Quarantined incident #${id} in SQLite.`);
+        renderIncidents();
+        renderKPIs();
+      } catch (err) {
+        setConsoleStatus(`Failed to quarantine #${id} (${err.message}).`, true);
+      }
+    }
+
+    async function renderIncidents() {
+      const list = document.getElementById("incidentList");
+      let incidents = mockIncidents;
+
+      if (API_BASE_URL) {
+        try {
+          const data = await fetchFromBackend("/api/incidents");
+          incidents = Array.isArray(data) ? data : (data.incidents || []);
+          updateModeBadge();
+        } catch {
+          updateModeBadge("OFFLINE FALLBACK");
+        }
+      }
+
+      const filtered = API_BASE_URL
+        ? incidents
+        : incidents.filter((inc) => activeUser.incidents.includes(inc.id));
+      const activeCount = filtered.filter((i) => i.status === "OPEN").length;
+      document.getElementById("incidentCount").textContent = `${activeCount} Active`;
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">No security incidents recorded yet.</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map((inc) => `
+        <div class="p-3.5 rounded-2xl border ${inc.status === "QUARANTINED" ? "bg-white border-dashed border-emerald-300" : "bg-rose-50/40 border-rose-200"} flex items-start justify-between gap-3">
+          <div class="text-xs min-w-0 flex-1 break-words">
+            <div class="font-extrabold text-slate-900">[${inc.id}] ${inc.attack_type} — <span class="font-mono text-teal-700">${inc.unit_id}</span></div>
+            <p class="text-slate-600 mt-1 leading-relaxed">${inc.summary}</p>
+            <div class="text-[11px] text-slate-500 font-mono mt-1.5">${activeUser.showTime ? `${inc.timestamp} • ` : ""}<strong class="${inc.status === "OPEN" ? "text-rose-600" : "text-emerald-700"}">${inc.status}</strong></div>
+          </div>
+          <div class="shrink-0">
+            ${
+              inc.status === "OPEN"
+                ? (activeUser.canQuarantine
+                    ? `<button type="button" onclick="quarantineIncident('${inc.id}')" class="btn-gradient px-3 py-1.5 rounded-xl text-[11px] font-bold text-white cursor-pointer">Quarantine</button>`
+                    : `<span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">Escalate</span>`)
+                : `<span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Quarantined</span>`
+            }
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function resetDemoData() {
+      mockUnits = JSON.parse(JSON.stringify(initialUnits));
+      mockIncidents = JSON.parse(JSON.stringify(initialIncidents));
+      document.getElementById("unitSearchInput").value = API_BASE_URL ? "MED-001" : "MS-101";
+      refreshConsole();
+    }
+
+    function refreshConsole() {
+      renderKPIs();
+      renderIncidents();
+      const val = document.getElementById("unitSearchInput").value.trim() || (API_BASE_URL ? "MED-001" : "MS-101");
+      renderUnit(val);
+    }
+
+    // ============================================================
+    // MANUFACTURER QR STUDIO & RECALL MODULE
+    // ============================================================
+    function setMfrStatus(elId, msg, isError = false) {
+      const el = document.getElementById(elId);
+      el.textContent = msg;
+      el.className = `text-xs font-bold px-3.5 py-2.5 rounded-xl border ${
+        isError
+          ? "bg-rose-50 border-rose-200 text-rose-700"
+          : "bg-emerald-50 border-emerald-200 text-emerald-700"
+      }`;
+      el.classList.remove("hidden");
+    }
+
+    async function registerAndGenerateQr() {
+      if (!API_BASE_URL) {
+        setMfrStatus("mfrQrStatus", "Set your Backend API URL (e.g. http://localhost:8000) in ⚙ API & Key Setup first.", true);
+        return;
+      }
+      if (!MFR_API_KEY) {
+        setMfrStatus("mfrQrStatus", "Paste your Manufacturer API Key (from backend .env) in ⚙ API & Key Setup first.", true);
+        return;
+      }
+
+      const unitId = document.getElementById("mfrUnitId").value.trim();
+      const productId = document.getElementById("mfrProductId").value.trim();
+      const batchNo = document.getElementById("mfrBatchNo").value.trim();
+      const expiryDate = document.getElementById("mfrExpiry").value.trim();
+
+      if (!unitId || !productId || !batchNo || !expiryDate) {
+        setMfrStatus("mfrQrStatus", "All four fields are required.", true);
+        return;
+      }
+
+      const headers = {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${MFR_API_KEY}`
+      };
+
+      setMfrStatus("mfrQrStatus", `Registering ${unitId} and generating Ed25519 QR...`);
+
+      try {
+        const regRes = await fetch(`${API_BASE_URL}/units`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            unit_id: unitId,
+            product_id: productId,
+            batch_no: batchNo,
+            expiry_date: expiryDate
+          })
+        });
+
+        if (!regRes.ok && regRes.status !== 409) {
+          const errData = await regRes.json().catch(() => ({}));
+          setMfrStatus("mfrQrStatus", `Registration failed (HTTP ${regRes.status}): ${errData.detail || "Check API key & fields"}`, true);
+          return;
+        }
+
+        const qrRes = await fetch(`${API_BASE_URL}/units/${encodeURIComponent(unitId)}/qr`, {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${MFR_API_KEY}` }
+        });
+
+        if (!qrRes.ok) {
+          const errData = await qrRes.json().catch(() => ({}));
+          setMfrStatus("mfrQrStatus", `QR generation failed (HTTP ${qrRes.status}): ${errData.detail || "Error"}`, true);
+          return;
+        }
+
+        const blob = await qrRes.blob();
+        const imgUrl = URL.createObjectURL(blob);
+
+        document.getElementById("mfrQrImg").src = imgUrl;
+        const dl = document.getElementById("mfrQrDownloadLink");
+        dl.href = imgUrl;
+        dl.download = `${unitId}.png`;
+        document.getElementById("mfrQrMeta").textContent = `${unitId} • ${productId} • Batch ${batchNo} • Exp ${expiryDate}`;
+        document.getElementById("mfrQrPreviewWrap").classList.remove("hidden");
+
+        setMfrStatus(
+          "mfrQrStatus",
+          regRes.status === 409
+            ? `Unit ${unitId} already existed — loaded its signed Ed25519 QR PNG.`
+            : `Success! Unit ${unitId} registered in SQLite and signed QR generated.`
+        );
+      } catch (err) {
+        setMfrStatus("mfrQrStatus", `Network error: ${err.message}. Is FastAPI running?`, true);
+      }
+    }
+
+    async function triggerBatchRecall() {
+      if (!API_BASE_URL || !MFR_API_KEY) {
+        setMfrStatus("mfrRecallStatus", "Set both Backend API URL and Manufacturer API Key in ⚙ API & Key Setup first.", true);
+        return;
+      }
+
+      const batchNo = document.getElementById("recallBatchNo").value.trim();
+      const productId = document.getElementById("recallProductId").value.trim();
+      const reason = document.getElementById("recallReason").value.trim();
+
+      if (!batchNo || !reason) {
+        setMfrStatus("mfrRecallStatus", "Batch Number and Reason are required.", true);
+        return;
+      }
+
+      const headers = {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${MFR_API_KEY}`
+      };
+
+      setMfrStatus("mfrRecallStatus", `Submitting recall for batch ${batchNo}...`);
+
+      try {
+        let res = await fetch(`${API_BASE_URL}/recalls`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ batch_no: batchNo, product_id: productId, reason })
+        });
+
+        if (res.status === 404) {
+          res = await fetch(`${API_BASE_URL}/batches/${encodeURIComponent(batchNo)}/recall`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ batch_no: batchNo, product_id: productId, reason })
+          });
+        }
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setMfrStatus("mfrRecallStatus", `Recall failed (HTTP ${res.status}): ${data.detail || "Check endpoint/permissions"}`, true);
+          return;
+        }
+
+        setMfrStatus("mfrRecallStatus", `Batch ${batchNo} recalled! Any unit from this batch will now be blocked on scan.`);
+      } catch (err) {
+        setMfrStatus("mfrRecallStatus", `Network error: ${err.message}`, true);
+      }
+    }
+
+    // ============================================================
+    // INITIALIZATION & EVENT BINDINGS
+    // ============================================================
+    document.getElementById("unitSearchBtn").addEventListener("click", () => {
+      renderUnit(document.getElementById("unitSearchInput").value);
+    });
+    document.getElementById("unitSearchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") renderUnit(e.target.value);
+    });
+
+    document.getElementById("deviceChip").textContent = DEVICE_ID;
+    document.getElementById("seqChip").textContent = `#${sequenceNo + 1}`;
+    window.addEventListener("online", updateNetworkUI);
+    window.addEventListener("offline", updateNetworkUI);
+    renderRolePresets();
+    logoutToLogin();
+  </script>
+</body>
+</html>
